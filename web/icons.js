@@ -40,6 +40,8 @@ const IC = {
   leaf: '<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10z"/><path d="M2 22c2-6 5-9 9-11"/>',
   mountain: '<path d="M8 3l4 8 5-5 5 15H2z"/>',
   moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+  chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+  share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/>',
   upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>',
   trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>',
 };
@@ -52,10 +54,11 @@ const pixSvg = (k, s) => { let x = (+k.slice(2)) * 2654435761 >>> 0, r = '';
   const rnd = () => (x = (Math.imul(x, 1664525) + 1013904223) >>> 0) / 4294967296;
   for (let y = 0; y < 5; y++) for (let c = 0; c < 3; c++) if (rnd() > .45) { r += `<rect x="${c}" y="${y}" width="1" height="1"/>`; if (c < 2) r += `<rect x="${4 - c}" y="${y}" width="1" height="1"/>`; }
   return `<svg width="${s}" height="${s}" viewBox="-.5 -.5 6 6" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true">${r}</svg>`; };
-// o: {u: username, v: picture version, sh: 'circle'|'squircle'}
+// o: {u: username, v: picture version, sh: 'circle'|'squircle', r1, r2: glow ring colors}
 const avatar = (a, c, s = 36, o = {}) => {
-  const sh = o.sh === 'circle' ? ' circ' : '';
-  if (a === 'pic' && o.u && o.v) return `<span class="av pic${sh}" style="--c:${c || '#C6F94B'};width:${s}px;height:${s}px"><img src="${API}/avatar/${encodeURIComponent(o.u)}?v=${encodeURIComponent(o.v)}" alt="" width="${s}" height="${s}" loading="lazy"></span>`;
+  const cls = (o.sh === 'circle' ? ' circ' : '') + (o.r1 && o.r2 ? ' glw' : '');
+  const st = `--c:${c || '#C6F94B'};width:${s}px;height:${s}px` + (o.r1 && o.r2 ? `;--r1:${o.r1};--r2:${o.r2}` : '');
+  if (a === 'pic' && o.u && o.v) return `<span class="av pic${cls}" style="${st}"><img src="${API}/avatar/${encodeURIComponent(o.u)}?v=${encodeURIComponent(o.v)}" alt="" width="${s}" height="${s}" loading="lazy"></span>`;
   const inner = /^px([1-9]|1[0-2])$/.test(a) ? pixSvg(a, Math.round(s * .58)) : ic(AVATARS.includes(a) ? a : 'terminal', Math.round(s * .55));
-  return `<span class="av${sh}" style="--c:${c || '#C6F94B'};width:${s}px;height:${s}px">${inner}</span>`;
+  return `<span class="av${cls}" style="${st}">${inner}</span>`;
 };

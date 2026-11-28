@@ -71,6 +71,7 @@ async function route() {
   if (p[0] === 'dashboard') return dashView();
   if (p[0] === 'track') { if (LANGS[p[1]]) { S.lang = p[1]; saveLocal(); Runner.warm(p[1]); } return show(mapView(), 'map'); }
   if (p[0] === 'u' && p[1]) return profileView(p[1]);
+  if (p[0] === 'p' && /^\d+$/.test(p[1] || '')) return postView(p[1]);
   if (p[0] === 'board') return show('<div class="wrap" id="board"><div class="spin"></div></div>', 'board', boardView);
   if (p[0] === 'learn') {
     if (LANGS[p[1]]) S.lang = p[1];
@@ -172,9 +173,12 @@ async function dashView() {
 function ago(t) { const m = Math.max(1, Math.round((Date.now() - t) / 60000)); return m < 60 ? m + 'm ago' : m < 1440 ? Math.round(m / 60) + 'h ago' : Math.round(m / 1440) + 'd ago'; }
 function countUp(el, to, ms = 900) { const t0 = performance.now(); (function f(t) { const k = Math.min(1, (t - t0) / ms); el.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))); if (k < 1 && el.isConnected) requestAnimationFrame(f); })(t0); }
 
-const avo = (p, u) => ({ u: u || p.username, v: p.picv, sh: p.shape });
 const rpill = (n, i) => `<span class="rbadge sm r${i}">${esc(n || 'Rookie')}</span>`;
 /* ---------- profile ---------- */
+const avo = (p, u) => ({ u: u || p.username, v: p.picv, sh: p.shape, r1: p.ring1, r2: p.ring2 });
+const RINGS = [['#C6F94B', '#46E3FF'], ['#ff6b9a', '#b794ff'], ['#ffb347', '#ff6b6b'], ['#46E3FF', '#4b8bff'], ['#6dffa3', '#2dd4bf'], ['#ffe14b', '#ff8a4b']];
+const banCls = e => 'pbanner' + (['custom', 'img'].includes(e.banner) ? '' : ' b-' + e.banner);
+const banStyle = (e, u) => e.banner === 'custom' ? `background:linear-gradient(${e.ang}deg,${e.g1},${e.g2})` : e.banner === 'img' && e.banv ? `background:#0b0f13 url(${API}/banner/${encodeURIComponent(u)}?v=${encodeURIComponent(e.banv)}) center/cover` : '';
 async function profileView(name) {
   show('<div class="wrap"><div class="spin"></div></div>', 'profile');
   let p;
@@ -183,72 +187,180 @@ async function profileView(name) {
   if (S.view !== 'profile') return;
   const mine = S.user && S.user.toLowerCase() === p.username.toLowerCase();
   if (mine) S.me = p;
-  S.edit = { avatar: p.avatar, color: p.color, bio: p.bio, banner: p.banner, shape: p.shape, picv: p.picv, tab: 'icons', username: p.username };
-  const rk = RANKS.map(r => r[0]), nxt = RANKS[p.rankIdx + 1];
-  show(`<div class="wrap prof" style="--pc:${p.color}"><div class="card pcard"><div class="pbanner b-${p.banner}" id="pban"></div><div class="phead"><div id="pav">${avatar(p.avatar, p.color, 96, avo(p))}</div><div class="pinfo"><h1>${esc(p.username)}</h1><div class="rankline">${rpill(p.rank, p.rankIdx)}<span class="dim">${p.xp} XP${nxt ? ' · ' + (nxt[1] - p.xp) + ' XP to ' + nxt[0] : ''}</span></div><p class="bio" id="pbio">${p.bio ? esc(p.bio) : '<span class="dim">' + (mine ? 'No bio yet. Say something about yourself.' : 'No bio yet.') + '</span>'}</p></div>${mine ? `<button class="editbtn" onclick="toggleEdit()">${ic('pencil', 14)} Edit profile</button>` : ''}</div>
+  S.edit = { avatar: p.avatar, color: p.color, bio: p.bio, banner: p.banner, shape: p.shape, g1: p.g1, g2: p.g2, ang: p.ang, ring1: p.ring1, ring2: p.ring2, picv: p.picv, banv: p.banv, tab: 'icons', btab: p.banner === 'custom' ? 'gradient' : p.banner === 'img' ? 'image' : 'presets', username: p.username };
+  const nxt = RANKS[p.rankIdx + 1];
+  show(`<div class="wrap prof" style="--pc:${p.color}"><div class="card pcard"><div class="${banCls(p)}" id="pban" style="${banStyle(p, p.username)}"></div><div class="phead"><div id="pav">${avatar(p.avatar, p.color, 96, avo(p))}</div><div class="pinfo"><h1>${esc(p.username)}</h1><div class="rankline">${rpill(p.rank, p.rankIdx)}<span class="dim">${p.xp} XP${nxt ? ' · ' + (nxt[1] - p.xp) + ' XP to ' + nxt[0] : ''}</span></div><p class="bio" id="pbio">${p.bio ? esc(p.bio) : '<span class="dim">' + (mine ? 'No bio yet. Say something about yourself.' : 'No bio yet.') + '</span>'}</p></div>${mine ? `<button class="editbtn" onclick="toggleEdit()">${ic('pencil', 14)} Edit profile</button>` : ''}</div>
   <div class="pstats"><div><b>${p.position ? '#' + p.position : '-'}</b><span>leaderboard</span></div><div><b>${p.streak}</b><span>day streak</span></div><div><b>${p.blocks.js + p.blocks.py}</b><span>blocks cleared</span></div><div><b>${p.xpByLang.js}</b><span>JS XP</span></div><div><b>${p.xpByLang.py}</b><span>Python XP</span></div></div></div>
-  ${mine ? `<div class="card editor2" id="ed" hidden><h2>Customize</h2><label>avatar</label><div class="tabs2" id="avt"><button type="button" data-t="icons" onclick="avTab('icons')">Icons</button><button type="button" data-t="pixel" onclick="avTab('pixel')">Pixel</button><button type="button" data-t="pic" onclick="avTab('pic')">Picture</button></div><div class="avgrid" id="avg"></div><label>color</label><div class="colrow" id="cols">${COLORS.map(c => `<button type="button" class="sw" data-c="${c}" style="background:${c}" onclick="pickCol('${c}')" aria-label="color"></button>`).join('')}</div><label>banner theme</label><div class="banrow" id="bans">${BANNERS.map(b => `<button type="button" class="ban b-${b}" data-b="${b}" onclick="pickBan('${b}')"><span>${b}</span></button>`).join('')}</div><label>avatar shape</label><div class="row" id="shp"><button type="button" data-s="squircle" onclick="pickShape('squircle')">Rounded</button><button type="button" data-s="circle" onclick="pickShape('circle')">Circle</button></div><label>bio <span class="dim sm" id="bcount"></span></label><textarea id="bioin" maxlength="140" rows="3" placeholder="Tell people about yourself (140 characters)"></textarea><p class="err" id="perr"></p><div class="row"><button class="primary" id="psave" onclick="saveProfile()">Save profile</button><button onclick="toggleEdit()">Cancel</button></div></div>` : ''}
+  ${mine ? editorHtml() : ''}
+  <div class="card feed"><h2>Milestones</h2><div id="feed"><div class="spin sm"></div></div></div>
   <p><a href="#/board" class="btn">${ic('trophy', 14)} Leaderboard</a></p></div>`, 'profile');
+  loadFeed(p.username);
+}
+function editorHtml() {
+  const sec = (id, tabs) => `<div class="tabs2" id="${id}">${tabs.map(([k, l]) => `<button type="button" data-t="${k}" onclick="${id === 'avt' ? 'avTab' : 'banTab'}('${k}')">${l}</button>`).join('')}</div>`;
+  return `<div class="card editor2" id="ed" hidden><h2>Customize</h2>
+  <label>avatar</label>${sec('avt', [['icons', 'Icons'], ['pixel', 'Pixel'], ['pic', 'Picture']])}<div class="avgrid" id="avg"></div>
+  <label>color</label><div class="colrow" id="cols">${COLORS.map(c => `<button type="button" class="sw" data-c="${c}" style="background:${c}" onclick="pickCol('${c}')" aria-label="color"></button>`).join('')}</div>
+  <label>avatar shape</label><div class="row" id="shp"><button type="button" data-s="squircle" onclick="pickShape('squircle')">Rounded</button><button type="button" data-s="circle" onclick="pickShape('circle')">Circle</button></div>
+  <label>glowing border</label><div class="colrow" id="rings"><button type="button" class="ringb" data-r="off" onclick="pickRing(-1)">Off</button>${RINGS.map((r, i) => `<button type="button" class="ringb" data-r="${i}" style="background:linear-gradient(135deg,${r[0]},${r[1]});box-shadow:0 0 12px ${r[0]}88" onclick="pickRing(${i})" aria-label="glow"></button>`).join('')}<span class="cpick"><input type="color" id="r1" oninput="setRing()" title="Glow color 1"><input type="color" id="r2" oninput="setRing()" title="Glow color 2"></span></div>
+  <label>banner <span class="dim sm">(shown at 1200 × 300 px, 4:1)</span></label>${sec('bnt', [['presets', 'Themes'], ['gradient', 'Gradient'], ['image', 'Image']])}
+  <div id="bp-presets" class="banrow">${BANNERS.map(b => `<button type="button" class="ban b-${b}" data-b="${b}" onclick="pickBan('${b}')"><span>${b}</span></button>`).join('')}</div>
+  <div id="bp-gradient" hidden><div class="gradprev" id="gprev"></div><div class="row gctl"><label class="inl">Start <input type="color" id="g1" oninput="setGrad()"></label><label class="inl">End <input type="color" id="g2" oninput="setGrad()"></label><label class="inl grow">Angle <input type="range" id="gang" min="0" max="360" oninput="setGrad()"><span id="gangv" class="dim sm"></span></label></div></div>
+  <div id="bp-image" hidden><div class="upl"><div class="bupv" id="bupv"></div><div><p class="dim sm">JPEG, PNG, WebP or GIF, up to 8 MB. You crop it to 4:1 and it is saved at 1200 × 300 px.</p><input type="file" id="bfile" accept="image/jpeg,image/png,image/webp,image/gif" hidden onchange="pickFile(this,'banner')"><div class="row"><button type="button" class="primary" onclick="$('#bfile').click()">${ic('upload', 14)} Choose banner</button><button type="button" id="bdel" onclick="delMedia('banner')">${ic('trash', 14)} Remove</button></div></div></div></div>
+  <label>bio <span class="dim sm" id="bcount"></span></label><textarea id="bioin" maxlength="140" rows="3" placeholder="Tell people about yourself (140 characters)"></textarea><p class="err" id="perr"></p><div class="row"><button class="primary" id="psave" onclick="saveProfile()">Save profile</button><button onclick="toggleEdit()">Cancel</button></div></div>`;
 }
 function toggleEdit() {
   const ed = $('#ed'); if (!ed) return; ed.hidden = !ed.hidden;
-  if (!ed.hidden) { $('#bioin').value = S.edit.bio || ''; $('#bioin').oninput = () => { S.edit.bio = $('#bioin').value; $('#bcount').textContent = S.edit.bio.length + '/140'; $('#pbio').textContent = S.edit.bio || ''; }; $('#bioin').oninput(); markEdit(); ed.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  if (!ed.hidden) { $('#bioin').value = S.edit.bio || ''; $('#bioin').oninput = () => { S.edit.bio = $('#bioin').value; $('#bcount').textContent = S.edit.bio.length + '/140'; $('#pbio').textContent = S.edit.bio || ''; }; $('#bioin').oninput(); markEdit(); ed.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 }
 function avTab(t) { S.edit.tab = t; markEdit(); }
+function banTab(t) { S.edit.btab = t; if (t === 'gradient') S.edit.banner = 'custom'; else if (t === 'image' && S.edit.banv) S.edit.banner = 'img'; else if (t === 'presets' && ['custom', 'img'].includes(S.edit.banner)) S.edit.banner = 'grid'; markEdit(); }
 function markEdit() {
   const e = S.edit, g = $('#avg'); if (!g) return;
   document.querySelectorAll('#avt button').forEach(b => b.classList.toggle('on', b.dataset.t === e.tab));
+  document.querySelectorAll('#bnt button').forEach(b => b.classList.toggle('on', b.dataset.t === e.btab));
   if (e.tab === 'icons') g.innerHTML = AVATARS.map(a => `<button type="button" class="avb ${e.avatar === a ? 'on' : ''}" onclick="pickAv('${a}')">${ic(a, 26)}</button>`).join('');
   else if (e.tab === 'pixel') g.innerHTML = PIXELS.map(a => `<button type="button" class="avb ${e.avatar === a ? 'on' : ''}" onclick="pickAv('${a}')">${pixSvg(a, 30)}</button>`).join('');
-  else g.innerHTML = `<div class="upl"><div class="upv">${e.picv ? avatar('pic', e.color, 72, { u: e.username, v: e.picv, sh: e.shape }) : '<span class="dim sm">No picture yet</span>'}</div><div><p class="dim sm">JPEG, PNG, WebP or GIF, up to 5 MB. It is cropped square and shrunk to 256 px.</p><input type="file" id="pfile" accept="image/jpeg,image/png,image/webp,image/gif" hidden onchange="uploadPic(this)"><div class="row"><button type="button" class="primary" onclick="$('#pfile').click()">${ic('upload', 14)} Choose picture</button>${e.picv ? `<button type="button" onclick="delPic()">${ic('trash', 14)} Remove</button>` : ''}</div></div></div>`;
+  else g.innerHTML = `<div class="upl"><div class="upv">${e.picv ? avatar('pic', e.color, 72, { u: e.username, v: e.picv, sh: e.shape, r1: e.ring1, r2: e.ring2 }) : '<span class="dim sm">No picture yet</span>'}</div><div><p class="dim sm">JPEG, PNG, WebP or GIF, up to 8 MB. You crop it square and it is saved at 256 × 256 px.</p><input type="file" id="pfile" accept="image/jpeg,image/png,image/webp,image/gif" hidden onchange="pickFile(this,'avatar')"><div class="row"><button type="button" class="primary" onclick="$('#pfile').click()">${ic('upload', 14)} Choose picture</button>${e.picv ? `<button type="button" onclick="delMedia('avatar')">${ic('trash', 14)} Remove</button>` : ''}</div></div></div>`;
+  ['presets', 'gradient', 'image'].forEach(k => { $('#bp-' + k).hidden = k !== e.btab; });
   document.querySelectorAll('.sw').forEach(b => b.classList.toggle('on', b.dataset.c === e.color));
   document.querySelectorAll('.ban').forEach(b => b.classList.toggle('on', b.dataset.b === e.banner));
   document.querySelectorAll('#shp button').forEach(b => b.classList.toggle('on', b.dataset.s === e.shape));
-  $('#pav').innerHTML = avatar(e.avatar, e.color, 96, { u: e.username, v: e.picv, sh: e.shape });
-  $('#pban').className = 'pbanner b-' + e.banner;
+  const ri = RINGS.findIndex(r => r[0] === e.ring1 && r[1] === e.ring2);
+  document.querySelectorAll('.ringb').forEach(b => b.classList.toggle('on', b.dataset.r === 'off' ? !e.ring1 : +b.dataset.r === ri));
+  $('#r1').value = e.ring1 || RINGS[0][0]; $('#r2').value = e.ring2 || RINGS[0][1];
+  $('#g1').value = e.g1; $('#g2').value = e.g2; $('#gang').value = e.ang; $('#gangv').textContent = e.ang + '°';
+  $('#bupv').innerHTML = e.banv ? `<div class="bimg" style="background:#0b0f13 url(${API}/banner/${encodeURIComponent(e.username)}?v=${encodeURIComponent(e.banv)}) center/cover"></div><span class="dim sm">1200 × 300 px</span>` : '<span class="dim sm">No banner image yet</span>';
+  $('#bdel').hidden = !e.banv;
+  preview();
+}
+function preview() {
+  const e = S.edit;
+  $('#pav').innerHTML = avatar(e.avatar, e.color, 96, { u: e.username, v: e.picv, sh: e.shape, r1: e.ring1, r2: e.ring2 });
+  const b = $('#pban'); b.className = banCls(e); b.setAttribute('style', banStyle(e, e.username));
+  $('#gprev').style.background = `linear-gradient(${e.ang}deg,${e.g1},${e.g2})`;
   $('.prof').style.setProperty('--pc', e.color);
 }
 function pickAv(a) { S.edit.avatar = a; markEdit(); }
 function pickCol(c) { S.edit.color = c; markEdit(); }
 function pickBan(b) { S.edit.banner = b; markEdit(); }
 function pickShape(x) { S.edit.shape = x; markEdit(); }
-function readPic(file) {
+function pickRing(i) { if (i < 0) { S.edit.ring1 = ''; S.edit.ring2 = ''; } else { S.edit.ring1 = RINGS[i][0]; S.edit.ring2 = RINGS[i][1]; } markEdit(); }
+function setRing() { S.edit.ring1 = $('#r1').value; S.edit.ring2 = $('#r2').value; document.querySelectorAll('.ringb').forEach(b => b.classList.remove('on')); preview(); }
+function setGrad() { const e = S.edit; e.g1 = $('#g1').value; e.g2 = $('#g2').value; e.ang = +$('#gang').value; e.banner = 'custom'; $('#gangv').textContent = e.ang + '°'; document.querySelectorAll('.ban').forEach(b => b.classList.remove('on')); preview(); }
+
+/* ---- crop ---- */
+function openCrop(file, o) {
   return new Promise((ok, no) => {
-    const u = URL.createObjectURL(file), im = new Image();
-    im.onerror = () => { URL.revokeObjectURL(u); no(new Error('That file is not a readable picture.')); };
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onerror = () => { URL.revokeObjectURL(url); no(new Error('That file is not a readable picture.')); };
     im.onload = () => {
-      URL.revokeObjectURL(u);
-      const m = Math.min(im.width, im.height), c = document.createElement('canvas'); c.width = c.height = 256;
-      const x = c.getContext('2d'); x.fillStyle = '#0b0f13'; x.fillRect(0, 0, 256, 256); x.drawImage(im, (im.width - m) / 2, (im.height - m) / 2, m, m, 0, 0, 256, 256);
-      let q = .88;
-      const go = () => c.toBlob(b => {
-        if (!b) return no(new Error('Could not process that picture.'));
-        if (b.size > 48000 && q > .3) { q -= .12; return go(); }
-        if (b.size > 48000) return no(new Error('Picture is too detailed. Try another one.'));
-        const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.readAsDataURL(b);
-      }, 'image/jpeg', q);
-      go();
+      const W = Math.min(o.w, window.innerWidth - 60), H = Math.round(W * o.outH / o.outW), iw = im.naturalWidth, ih = im.naturalHeight;
+      const cover = Math.max(W / iw, H / ih); let z = 1, cx = iw / 2, cy = ih / 2;
+      const m = document.createElement('div'); m.className = 'modal';
+      m.innerHTML = `<div class="mcard"><h3>${o.title}</h3><p class="dim sm">Drag to move, slide to zoom. Result: <b>${o.outW} × ${o.outH} px</b> (${o.ratio}).</p><div class="cropw ${o.round || ''}" style="width:${W}px;height:${H}px"><canvas width="${W}" height="${H}"></canvas><i class="cropf ${o.round || ''}"></i></div><input type="range" class="zoom" min="1" max="4" step="0.01" value="1"><p class="err" id="cerr"></p><div class="row"><button class="primary" id="capply">Apply</button><button id="ccancel">Cancel</button></div></div>`;
+      document.body.appendChild(m);
+      const cv = m.querySelector('canvas'), x = cv.getContext('2d');
+      const rect = () => { const sc = cover * z, sw = W / sc, sh = H / sc; cx = Math.min(Math.max(cx, sw / 2), iw - sw / 2); cy = Math.min(Math.max(cy, sh / 2), ih - sh / 2); return [cx - sw / 2, cy - sh / 2, sw, sh, sc]; };
+      const draw = () => { const [sx, sy, sw, sh] = rect(); x.fillStyle = '#000'; x.fillRect(0, 0, W, H); x.drawImage(im, sx, sy, sw, sh, 0, 0, W, H); };
+      draw();
+      let drag = null;
+      cv.onpointerdown = ev => { drag = [ev.clientX, ev.clientY]; cv.setPointerCapture(ev.pointerId); };
+      cv.onpointermove = ev => { if (!drag) return; const sc = cover * z; cx -= (ev.clientX - drag[0]) / sc; cy -= (ev.clientY - drag[1]) / sc; drag = [ev.clientX, ev.clientY]; draw(); };
+      cv.onpointerup = cv.onpointercancel = () => { drag = null; };
+      cv.onwheel = ev => { ev.preventDefault(); z = Math.min(4, Math.max(1, z - ev.deltaY / 600)); m.querySelector('.zoom').value = z; draw(); };
+      m.querySelector('.zoom').oninput = ev => { z = +ev.target.value; draw(); };
+      const close = () => { URL.revokeObjectURL(url); m.remove(); };
+      m.querySelector('#ccancel').onclick = () => { close(); no(new Error('')); };
+      m.querySelector('#capply').onclick = () => {
+        const [sx, sy, sw, sh] = rect(); let ow = o.outW, oh = o.outH, q = .9;
+        const go = () => { const c = document.createElement('canvas'); c.width = ow; c.height = oh; const g = c.getContext('2d'); g.fillStyle = '#0b0f13'; g.fillRect(0, 0, ow, oh); g.drawImage(im, sx, sy, sw, sh, 0, 0, ow, oh);
+          c.toBlob(b => {
+            if (!b) { m.querySelector('#cerr').textContent = 'Could not process that picture.'; return; }
+            if (b.size > o.max && q > .4) { q -= .1; return go(); }
+            if (b.size > o.max && ow > o.outW * .6) { ow = Math.round(ow * .8); oh = Math.round(oh * .8); q = .8; return go(); }
+            if (b.size > o.max) { m.querySelector('#cerr').textContent = 'Picture is too detailed. Try another one.'; return; }
+            const fr = new FileReader(); fr.onload = () => { close(); ok(String(fr.result).split(',')[1]); }; fr.readAsDataURL(b);
+          }, 'image/jpeg', q); };
+        go();
+      };
     };
-    im.src = u;
+    im.src = url;
   });
 }
-async function uploadPic(inp) {
+async function pickFile(inp, kind) {
   const f = inp.files && inp.files[0]; inp.value = ''; if (!f) return; $('#perr').textContent = '';
   if (!/^image\/(jpeg|png|webp|gif)$/.test(f.type)) return void ($('#perr').textContent = 'Only JPEG, PNG, WebP or GIF pictures.');
-  if (f.size > 5 * 1024 * 1024) return void ($('#perr').textContent = 'That file is over 5 MB.');
+  if (f.size > 8 * 1024 * 1024) return void ($('#perr').textContent = 'That file is over 8 MB.');
   try {
-    const data = await readPic(f), r = await api('/avatar', { method: 'POST', body: JSON.stringify({ data }) });
-    S.edit.picv = r.picv; S.edit.avatar = 'pic'; markEdit(); toast('Picture uploaded. Press Save profile to keep your look.');
-  } catch (e) { if (e.status === 401) return logout(true); $('#perr').textContent = e.message; }
+    const data = await openCrop(f, kind === 'avatar' ? { title: 'Crop your picture', w: 320, outW: 256, outH: 256, ratio: '1:1', max: 48000, round: S.edit.shape === 'circle' ? 'circ' : 'sq' } : { title: 'Crop your banner', w: 640, outW: 1200, outH: 300, ratio: '4:1', max: 150000 });
+    const r = await api('/media/' + kind, { method: 'POST', body: JSON.stringify({ data }) });
+    if (kind === 'avatar') { S.edit.picv = r.v; S.edit.avatar = 'pic'; } else { S.edit.banv = r.v; S.edit.banner = 'img'; S.edit.btab = 'image'; }
+    markEdit(); toast((kind === 'avatar' ? 'Picture' : 'Banner') + ' uploaded. Press Save profile to keep your look.');
+  } catch (e) { if (e.status === 401) return logout(true); if (e.message) $('#perr').textContent = e.message; }
 }
-async function delPic() {
-  try { await api('/avatar', { method: 'DELETE' }); S.edit.picv = null; if (S.edit.avatar === 'pic') S.edit.avatar = 'terminal'; markEdit(); toast('Picture removed'); }
+async function delMedia(kind) {
+  try { await api('/media/' + kind, { method: 'DELETE' }); if (kind === 'avatar') { S.edit.picv = null; if (S.edit.avatar === 'pic') S.edit.avatar = 'terminal'; } else { S.edit.banv = null; if (S.edit.banner === 'img') S.edit.banner = 'grid'; } markEdit(); toast('Removed'); }
   catch (e) { $('#perr').textContent = e.message; }
 }
 async function saveProfile() {
   const b = $('#psave'), e = S.edit; b.disabled = true; b.textContent = 'Saving...'; $('#perr').textContent = '';
-  try { await api('/profile', { method: 'PUT', body: JSON.stringify({ avatar: e.avatar, color: e.color, bio: e.bio, banner: e.banner, shape: e.shape }) }); await loadMe(); toast('Profile saved'); profileView(S.user); }
+  try { await api('/profile', { method: 'PUT', body: JSON.stringify({ avatar: e.avatar, color: e.color, bio: e.bio, banner: e.banner, shape: e.shape, g1: e.g1, g2: e.g2, ang: e.ang, ring1: e.ring1, ring2: e.ring2 }) }); await loadMe(); toast('Profile saved'); profileView(S.user); }
   catch (er) { if (er.status === 401) return logout(true); $('#perr').textContent = er.message; b.disabled = false; b.textContent = 'Save profile'; }
+}
+
+/* ---- milestones feed ---- */
+S.pm = {};
+function postText(p) {
+  const [a, b] = String(p.text).split(':');
+  if (p.kind === 'block') { const k = BLOCKS.find(z => z.id === b); return `Cleared <b>${esc(k ? k.title : b)}</b> <span class="dim">· ${esc(LANGS[a] || a)}</span>`; }
+  if (p.kind === 'rank') return `Reached the rank <b>${esc((RANKS[+a] || ['?'])[0])}</b>`;
+  return `<b>${esc(a)}-day</b> coding streak`;
+}
+const postIcon = k => k === 'block' ? 'medal' : k === 'rank' ? 'crown' : 'flame';
+function postCard(id) {
+  const m = S.pm[id], p = m.post;
+  const cm = m.open ? `<div class="cmts">${(m.comments || []).map(c => `<div class="cm">${avatar(c.avatar, c.color, 26, { u: c.username, v: c.picv, sh: c.shape, r1: c.ring1, r2: c.ring2 })}<div class="cb"><a href="#/u/${esc(c.username)}"><b>${esc(c.username)}</b></a> <span class="dim sm">${ago(c.at)}</span>${c.canDel ? ` <button class="lnk" onclick="delCmt(${c.id},${id})">delete</button>` : ''}<div>${esc(c.text)}</div></div></div>`).join('') || '<p class="dim sm">No comments yet.</p>'}${S.token ? `<div class="cin"><input id="ci${id}" maxlength="200" placeholder="Write a comment" onkeydown="if(event.key==='Enter')sendCmt(${id})"><button class="primary" onclick="sendCmt(${id})">Post</button></div>` : '<p class="dim sm"><a href="#/login">Log in</a> to comment.</p>'}</div>` : '';
+  return `<div class="post" id="post${id}"><div class="pico">${ic(postIcon(p.kind), 20)}</div><div class="pbody"><div class="ptxt">${postText(p)}</div><div class="dim sm">${ago(p.at)}</div><div class="pact"><button class="${p.liked ? 'liked' : ''}" onclick="likePost(${id})">${ic('heart', 16)} <span>${p.likes}</span></button><button onclick="togglePc(${id})">${ic('chat', 16)} <span>${p.comments}</span></button><button onclick="sharePost(${id})">${ic('share', 16)} Share</button></div>${cm}</div></div>`;
+}
+function rePost(id) { const el = $('#post' + id); if (el) el.outerHTML = postCard(id); }
+async function loadFeed(name) {
+  try {
+    const r = await api('/posts/' + encodeURIComponent(name)); if (S.view !== 'profile' || !$('#feed')) return;
+    S.pm = {}; r.posts.forEach(p => S.pm[p.id] = { post: p, open: false, comments: null });
+    $('#feed').innerHTML = r.posts.map(p => postCard(p.id)).join('') || '<p class="dim">No milestones yet. Clear a block to post the first one.</p>';
+  } catch (e) { if ($('#feed')) $('#feed').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+}
+function needLogin() { toast('Log in to do that'); return false; }
+async function likePost(id) {
+  if (!S.token) return needLogin();
+  try { const r = await api('/like/' + id, { method: 'POST' }); const p = S.pm[id].post; p.liked = r.liked; p.likes = r.likes; rePost(id); } catch (e) { if (e.status === 401) return logout(true); toast(e.message); }
+}
+async function togglePc(id) {
+  const m = S.pm[id]; m.open = !m.open;
+  if (m.open && !m.comments) { try { m.comments = (await api('/post/' + id)).comments; } catch (e) { m.open = false; return toast(e.message); } }
+  rePost(id);
+}
+async function sendCmt(id) {
+  const i = $('#ci' + id), t = i && i.value.trim(); if (!t) return;
+  try { await api('/comment/' + id, { method: 'POST', body: JSON.stringify({ text: t }) }); const r = await api('/post/' + id); S.pm[id].comments = r.comments; S.pm[id].post = r.post; rePost(id); }
+  catch (e) { if (e.status === 401) return logout(true); toast(e.message); }
+}
+async function delCmt(cid, id) { try { await api('/comment/' + cid, { method: 'DELETE' }); const r = await api('/post/' + id); S.pm[id].comments = r.comments; S.pm[id].post = r.post; rePost(id); } catch (e) { toast(e.message); } }
+async function sharePost(id) {
+  const url = location.origin + location.pathname + '#/p/' + id, p = S.pm[id].post;
+  const txt = `${p.username} on Zorp`;
+  if (navigator.share) { try { await navigator.share({ title: 'Zorp', text: txt, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(url); toast('Link copied'); } catch { prompt('Copy this link', url); }
+}
+async function postView(id) {
+  show('<div class="wrap"><div class="spin"></div></div>', 'post');
+  try {
+    const r = await api('/post/' + id); if (S.view !== 'post') return;
+    S.pm = {}; S.pm[r.post.id] = { post: r.post, comments: r.comments, open: true };
+    const pr = r.post.profile;
+    show(`<div class="wrap prof"><div class="card"><a class="pl" href="#/u/${esc(r.post.username)}">${avatar(pr.avatar, pr.color, 44, avo(pr, r.post.username))}<b>${esc(r.post.username)}</b></a><div class="feed" style="margin-top:14px">${postCard(r.post.id)}</div></div><p><a class="btn" href="#/u/${esc(r.post.username)}">View profile</a> <a class="btn" href="#/board">${ic('trophy', 14)} Leaderboard</a></p></div>`, 'post');
+  } catch (e) { show(`<div class="wrap"><div class="card errcard"><h2>${e.status === 404 ? 'Post not found' : 'Could not load this post'}</h2><p class="dim">${esc(e.message)}</p><a class="btn" href="#/board">Leaderboard</a></div></div>`, 'post'); }
 }
 
 /* ---------- map ---------- */
