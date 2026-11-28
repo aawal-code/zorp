@@ -70,6 +70,7 @@ async function route() {
   if (p[0] === 'login' || p[0] === 'signup') { authMode = p[0]; return show(authView(), 'auth', bindAuth); }
   if (p[0] === 'dashboard') return dashView();
   if (p[0] === 'track') { if (LANGS[p[1]]) { S.lang = p[1]; saveLocal(); Runner.warm(p[1]); } return show(mapView(), 'map'); }
+  if (p[0] === 'u' && p[1]) return profileView(p[1]);
   if (p[0] === 'board') return show('<div class="wrap" id="board"><div class="spin"></div></div>', 'board', boardView);
   if (p[0] === 'learn') {
     if (LANGS[p[1]]) S.lang = p[1];
@@ -93,12 +94,12 @@ function topbar() {
   const l = S.lang || 'js', r = rankOf(totalXp());
   const nav = S.user ? `<nav class="tnav"><a href="#/dashboard" class="${S.view === 'dash' ? 'on' : ''}">Dashboard</a><a href="#/track/${l}" class="${S.view === 'map' || S.view === 'block' ? 'on' : ''}">Learn</a><a href="#/board" class="${S.view === 'board' ? 'on' : ''}">Leaderboard</a></nav>` : '';
   return `<header class="top"><a class="brand" href="${S.user ? '#/dashboard' : '#/'}"><img src="logo-lockup.svg" alt="zorp" style="height:38px"></a>${nav}<div class="sp"></div>` +
-    (S.user ? `<span class="chip rk r${r.i}"><b>${r.name}</b></span><span class="chip"><b>${totalXp()}</b> XP</span><span class="chip user">${esc(S.user)}</span><button class="ghost" onclick="logout()">Log out</button>` : `<a class="ghostl" href="#/">Back</a>`) + `</header>`;
+    (S.user ? `<span class="chip rk r${r.i}"><b>${r.name}</b></span><span class="chip xpchip"><b>${totalXp()}</b> XP</span><a class="chip user" href="#/u/${esc(S.user)}">${avatar((S.me || {}).avatar, (S.me || {}).color, 20)}<span>${esc(S.user)}</span></a><button class="ghost" onclick="logout()" title="Log out">${ic('logout', 16)}</button>` : `<a class="ghostl" href="#/">Back</a>`) + `</header>`;
 }
 function bottomNav() {
   if (!S.user || S.view === 'landing' || S.view === 'auth') return '';
   const l = S.lang || 'js', on = v => S.view === v ? 'on' : '';
-  return `<nav class="bnav"><a href="#/dashboard" class="${on('dash')}"><i>◈</i>Home</a><a href="#/track/${l}" class="${S.view === 'map' || S.view === 'block' ? 'on' : ''}"><i>▶</i>Learn</a><a href="#/board" class="${on('board')}"><i>★</i>Ranks</a><a href="#/" onclick="logout();return false"><i>⏻</i>Out</a></nav>`;
+  return `<nav class="bnav"><a href="#/dashboard" class="${on('dash')}">${ic('home', 22)}Home</a><a href="#/track/${l}" class="${S.view === 'map' || S.view === 'block' ? 'on' : ''}">${ic('book', 22)}Learn</a><a href="#/board" class="${on('board')}">${ic('trophy', 22)}Ranks</a><a href="#/u/${esc(S.user)}" class="${on('profile')}">${ic('user', 22)}Me</a></nav>`;
 }
 
 /* ---------- auth ---------- */
@@ -132,8 +133,9 @@ async function loadAfterLogin() {
   const r = await api('/progress');
   S.done = mergeDone(S.done, r.done);
   if (!S.lang && r.prefs && LANGS[r.prefs.lang]) S.lang = r.prefs.lang;
-  saveLocal(); sync();
+  saveLocal(); sync(); loadMe();
 }
+async function loadMe() { try { S.me = await api('/profile/' + encodeURIComponent(S.user)); const h = $('.top'); if (h && S.view !== 'landing') { const t = document.createElement('div'); t.innerHTML = topbar(); h.replaceWith(t.firstElementChild); } } catch (e) {} }
 function startRain(c) {
   if (!c) return; const x = c.getContext('2d'); let W, H, drops; const chars = '01{}()=>;<>/+*$#zorp';
   const rs = () => { W = c.width = innerWidth; H = c.height = innerHeight; drops = Array.from({ length: Math.ceil(W / 18) }, () => Math.random() * H / 18); }; rs();
@@ -147,7 +149,7 @@ async function dashView() {
   let d;
   try { d = await api('/dashboard'); }
   catch (e) { if (e.status === 401) return logout(true); return show(`<div class="wrap"><div class="card errcard"><h2>Could not load your dashboard</h2><p class="dim">${esc(e.message)}</p><button class="primary" onclick="route()">Try again</button></div></div>`, 'dash'); }
-  S.dash = d; S.done = mergeDone(S.done, d.done); if (!S.lang && d.prefs && LANGS[d.prefs.lang]) S.lang = d.prefs.lang; saveLocal();
+  S.dash = d; if (!S.me) S.me = { avatar: d.profile.avatar, color: d.profile.color, bio: d.profile.bio }; S.done = mergeDone(S.done, d.done); if (!S.lang && d.prefs && LANGS[d.prefs.lang]) S.lang = d.prefs.lang; saveLocal();
   if (S.view !== 'dash') return;
   const x = totalXp(), rk = rankOf(x), ns = nextStep(S.lang || 'js');
   const nl = S.lang || 'js';
@@ -155,20 +157,50 @@ async function dashView() {
   const tracks = Object.entries(LANGS).map(([l, nm]) => {
     const tiers = [1, 2, 3, 4].map(t => { const bs = BLOCKS.filter(b => b.tier === t), dn = bs.filter(b => blockDone(b.id, l)).length; return `<div class="tr"><span>${TIERS[t].replace(/^Tier \d: /, '')}</span><div class="mini"><i style="width:${Math.round(100 * dn / bs.length)}%"></i></div><small>${dn}/${bs.length}</small></div>`; }).join('');
     const dn = BLOCKS.filter(b => blockDone(b.id, l)).length;
-    return `<a class="card track" href="#/track/${l}"><div class="th"><h3>${nm}</h3><span class="chip"><b>${xpOf(l)}</b> XP</span></div><div class="ring" style="--p:${Math.round(100 * dn / BLOCKS.length)}"><b>${dn}</b>/${BLOCKS.length}</div>${tiers}<span class="go">${dn ? 'Continue' : 'Start'} →</span></a>`;
+    return `<a class="card track" href="#/track/${l}"><div class="th"><h3>${nm}</h3><span class="chip"><b>${xpOf(l)}</b> XP</span></div><div class="ring" style="--p:${Math.round(100 * dn / BLOCKS.length)}"><b>${dn}</b>/${BLOCKS.length}</div>${tiers}<span class="go">${dn ? 'Continue' : 'Start'} ${ic('arrow', 14)}</span></a>`;
   }).join('');
   const act = (d.recent || []).map(a => { const b = BLOCKS.find(z => z.id === a.b); return `<li><span class="pip ${a.s}"></span><span><b>${esc(b ? b.title : a.b)}</b> <span class="dim">${LANGS[a.l] || a.l} ${a.s}</span></span><span class="dim ago">${ago(a.t)}</span><span class="xpc">+${XP[a.s] || 0}</span></li>`; }).join('');
   show(`<div class="wrap dash">
-  <section class="card hero2"><div class="hl"><div class="dim sm">Welcome back</div><h1>${esc(S.user)}</h1><div class="rankline"><span class="rbadge r${rk.i}">${rk.name}</span><span class="dim">${rk.next ? (rk.to - x) + ' XP to ' + rk.next : 'Top rank reached'}</span></div><div class="pg pgb"><i id="rkbar" style="width:0"></i></div></div>
+  <section class="card hero2"><div class="hl"><div class="dim sm">Welcome back</div><div class="idrow">${avatar((S.me || d.profile || {}).avatar, (S.me || d.profile || {}).color, 56)}<h1>${esc(S.user)}</h1></div><div class="rankline"><span class="rbadge r${rk.i}">${rk.name}</span><span class="dim">${rk.next ? (rk.to - x) + ' XP to ' + rk.next : 'Top rank reached'}</span></div><div class="pg pgb"><i id="rkbar" style="width:0"></i></div></div>
   <div class="hr">${ns ? `<div class="dim sm">${nextStep(nl) && xpOf(nl) ? 'Continue where you left off' : 'Start here'}</div><h2>${esc(ns.b.title)}</h2><p class="dim">${LANGS[nl]} · ${ns.st === 'lesson' ? 'Lesson' : ns.st === 'guided' ? 'Guided build' : 'Solo challenge'} · +${XP[ns.st]} XP</p><a class="btn primary" href="#/learn/${nl}/${ns.b.id}">${xpOf(nl) ? 'Continue' : 'Start learning'}</a>` : `<h2>Track complete</h2><p class="dim">You cleared every block in ${LANGS[nl]}. Try the other language.</p><a class="btn primary" href="#/track/${nl === 'js' ? 'py' : 'js'}">Switch track</a>`}</div></section>
   <div class="stats">${tile(x, 'Total XP', 'var(--lime)')}${tile(d.streak || 0, 'Day streak', '#ffb347')}${tile(d.position || 0, d.position ? 'of ' + d.players + ' on the board' : 'Leaderboard rank', 'var(--cyan)')}${tile(Object.keys(LANGS).reduce((a, l) => a + BLOCKS.filter(b => blockDone(b.id, l)).length, 0), 'Blocks cleared', 'var(--ok)')}</div>
   <h2 class="sec2">Your tracks</h2><div class="grid2">${tracks}</div>
   <div class="grid2"><section class="card"><h2>Recent activity</h2>${act ? `<ul class="acts">${act}</ul>` : '<p class="dim">Nothing yet. Finish your first lesson and it shows up here.</p>'}</section>
-  <section class="card"><h2>Leaderboard</h2><p>${d.position ? `You are <b class="lime">#${d.position}</b> out of ${d.players} players.` : 'Earn your first XP to join the board.'}</p><a class="btn" href="#/board">Open leaderboard</a></section></div></div>`, 'dash');
+  <section class="card"><h2>Leaderboard</h2><p>${d.position ? `You are <b class="lime">#${d.position}</b> out of ${d.players} players.` : 'Earn your first XP to join the board.'}</p><div class="row"><a class="btn" href="#/board">${ic('trophy', 14)} Open leaderboard</a><a class="btn" href="#/u/${esc(S.user)}">${ic('pencil', 14)} Edit profile</a></div></section></div></div>`, 'dash');
   requestAnimationFrame(() => { const rb = $('#rkbar'); if (rb) rb.style.width = rk.pct + '%'; document.querySelectorAll('.stat .sn').forEach(el => countUp(el, +el.dataset.n)); });
 }
 function ago(t) { const m = Math.max(1, Math.round((Date.now() - t) / 60000)); return m < 60 ? m + 'm ago' : m < 1440 ? Math.round(m / 60) + 'h ago' : Math.round(m / 1440) + 'd ago'; }
 function countUp(el, to, ms = 900) { const t0 = performance.now(); (function f(t) { const k = Math.min(1, (t - t0) / ms); el.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))); if (k < 1 && el.isConnected) requestAnimationFrame(f); })(t0); }
+
+const rpill = (n, i) => `<span class="rbadge sm r${i}">${esc(n || 'Rookie')}</span>`;
+/* ---------- profile ---------- */
+async function profileView(name) {
+  show('<div class="wrap"><div class="spin"></div></div>', 'profile');
+  let p;
+  try { p = await api('/profile/' + encodeURIComponent(name)); }
+  catch (e) { return show(`<div class="wrap"><div class="card errcard"><h2>${e.status === 404 ? 'Player not found' : 'Could not load this profile'}</h2><p class="dim">${esc(e.message)}</p><a class="btn" href="#/board">Leaderboard</a></div></div>`, 'profile'); }
+  if (S.view !== 'profile') return;
+  const mine = S.user && S.user.toLowerCase() === p.username.toLowerCase();
+  if (mine) S.me = { avatar: p.avatar, color: p.color, bio: p.bio };
+  S.edit = { avatar: p.avatar, color: p.color, bio: p.bio, open: false };
+  const rk = RANKS.map(r => r[0]), nxt = RANKS[p.rankIdx + 1];
+  show(`<div class="wrap prof" style="--pc:${p.color}"><div class="card pcard"><div class="pbanner"></div><div class="phead"><div id="pav">${avatar(p.avatar, p.color, 96)}</div><div class="pinfo"><h1>${esc(p.username)}</h1><div class="rankline">${rpill(p.rank, p.rankIdx)}<span class="dim">${p.xp} XP${nxt ? ' · ' + (nxt[1] - p.xp) + ' XP to ' + nxt[0] : ''}</span></div><p class="bio" id="pbio">${p.bio ? esc(p.bio) : '<span class="dim">' + (mine ? 'No bio yet. Say something about yourself.' : 'No bio yet.') + '</span>'}</p></div>${mine ? `<button class="editbtn" onclick="toggleEdit()">${ic('pencil', 14)} Edit profile</button>` : ''}</div>
+  <div class="pstats"><div><b>${p.position ? '#' + p.position : '-'}</b><span>leaderboard</span></div><div><b>${p.streak}</b><span>day streak</span></div><div><b>${p.blocks.js + p.blocks.py}</b><span>blocks cleared</span></div><div><b>${p.xpByLang.js}</b><span>JS XP</span></div><div><b>${p.xpByLang.py}</b><span>Python XP</span></div></div></div>
+  ${mine ? `<div class="card editor2" id="ed" hidden><h2>Customize</h2><label>avatar</label><div class="avgrid" id="avg">${AVATARS.map(a => `<button type="button" class="avb" data-a="${a}" onclick="pickAv('${a}')">${ic(a, 26)}</button>`).join('')}</div><label>color</label><div class="colrow" id="cols">${COLORS.map(c => `<button type="button" class="sw" data-c="${c}" style="background:${c}" onclick="pickCol('${c}')" aria-label="color"></button>`).join('')}</div><label>bio <span class="dim sm" id="bcount"></span></label><textarea id="bioin" maxlength="140" rows="3" placeholder="Tell people about yourself (140 characters)"></textarea><p class="err" id="perr"></p><div class="row"><button class="primary" id="psave" onclick="saveProfile()">Save profile</button><button onclick="toggleEdit()">Cancel</button></div></div>` : ''}
+  <p><a href="#/board" class="btn">${ic('trophy', 14)} Leaderboard</a></p></div>`, 'profile');
+}
+function toggleEdit() {
+  const ed = $('#ed'); if (!ed) return; ed.hidden = !ed.hidden;
+  if (!ed.hidden) { $('#bioin').value = S.edit.bio || ''; $('#bioin').oninput = () => { S.edit.bio = $('#bioin').value; $('#bcount').textContent = S.edit.bio.length + '/140'; $('#pbio').textContent = S.edit.bio || ''; }; $('#bioin').oninput(); markEdit(); ed.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+}
+function markEdit() { document.querySelectorAll('.avb').forEach(b => b.classList.toggle('on', b.dataset.a === S.edit.avatar)); document.querySelectorAll('.sw').forEach(b => b.classList.toggle('on', b.dataset.c === S.edit.color)); $('#pav').innerHTML = avatar(S.edit.avatar, S.edit.color, 96); $('.prof').style.setProperty('--pc', S.edit.color); }
+function pickAv(a) { S.edit.avatar = a; markEdit(); }
+function pickCol(c) { S.edit.color = c; markEdit(); }
+async function saveProfile() {
+  const b = $('#psave'); b.disabled = true; b.textContent = 'Saving...'; $('#perr').textContent = '';
+  try { const r = await api('/profile', { method: 'PUT', body: JSON.stringify({ avatar: S.edit.avatar, color: S.edit.color, bio: S.edit.bio }) }); S.me = r; toast('Profile saved'); profileView(S.user); }
+  catch (e) { if (e.status === 401) return logout(true); $('#perr').textContent = e.message; b.disabled = false; b.textContent = 'Save profile'; }
+}
 
 /* ---------- map ---------- */
 function mapView() {
@@ -179,7 +211,7 @@ function mapView() {
     BLOCKS.forEach((b, i) => {
       if (b.tier !== t) return;
       const un = unlocked(i, l), full = blockDone(b.id, l), isCur = cur && cur.b.id === b.id;
-      h += `<${un ? 'a href="#/learn/' + l + '/' + b.id + '"' : 'div'} class="node ${full ? 'full' : ''} ${!un ? 'lk' : ''} ${isCur ? 'cur' : ''}"><div class="nn">${full ? '✓' : un ? i + 1 : '🔒'}</div><div class="nt"><b>${esc(b.title)}</b><span class="dim">${esc(b.blurb)}</span><div class="pips">${STAGES.map(s => `<i class="${isDone(b.id, s, l) ? 'd' : ''}" title="${s}"></i>`).join('')}</div></div><span class="ngo">${!un ? 'Locked' : full ? 'Replay' : isCur ? 'Continue' : 'Start'}</span></${un ? 'a' : 'div'}>`;
+      h += `<${un ? 'a href="#/learn/' + l + '/' + b.id + '"' : 'div'} class="node ${full ? 'full' : ''} ${!un ? 'lk' : ''} ${isCur ? 'cur' : ''}"><div class="nn">${full ? ic('check', 22) : un ? i + 1 : ic('lock', 20)}</div><div class="nt"><b>${esc(b.title)}</b><span class="dim">${esc(b.blurb)}</span><div class="pips">${STAGES.map(s => `<i class="${isDone(b.id, s, l) ? 'd' : ''}" title="${s}"></i>`).join('')}</div></div><span class="ngo">${!un ? 'Locked' : full ? 'Replay' : isCur ? 'Continue' : 'Start'}</span></${un ? 'a' : 'div'}>`;
     });
     h += `</div>`;
   }
@@ -189,9 +221,8 @@ async function boardView() {
   const tab = S.boardLang || 'all'; let rows = [], err = '';
   try { rows = (await api('/leaderboard?lang=' + tab)).rows; } catch (e) { err = e.message; }
   if (S.view !== 'board') return;
-  const medal = ['🥇', '🥈', '🥉'];
   $('#board').innerHTML = `<h1>Leaderboard</h1><div class="tabs">${['all', ...Object.keys(LANGS)].map(k => `<button class="tab ${k === tab ? 'on' : ''}" onclick="S.boardLang='${k}';boardView()">${k === 'all' ? 'All' : LANGS[k]}</button>`).join('')}</div>
-  ${err ? `<div class="card errcard"><p class="err">${esc(err)}</p><button onclick="boardView()">Retry</button></div>` : `<div class="card board"><table>${rows.map((r, i) => `<tr class="${r.username === S.user ? 'me' : ''}" style="--d:${i * 40}ms"><td class="pos">${medal[i] || i + 1}</td><td>${esc(r.username)}${r.username === S.user ? ' <span class="you">you</span>' : ''}</td><td class="xr">${r.xp} XP</td></tr>`).join('') || '<tr><td colspan=3 class="dim">No scores yet. Be first.</td></tr>'}</table></div>`}
+  ${err ? `<div class="card errcard"><p class="err">${esc(err)}</p><button onclick="boardView()">Retry</button></div>` : `<div class="card board"><table>${rows.map((r, i) => `<tr class="${r.username === S.user ? 'me' : ''}" style="--d:${i * 40}ms"><td class="pos">${i < 3 ? `<span class="medal m${i}">${ic('medal', 22)}</span>` : i + 1}</td><td><a class="pl" href="#/u/${esc(r.username)}">${avatar(r.avatar, r.color, 32)}<b>${esc(r.username)}</b></a> ${rpill(r.rank, r.rankIdx)}${r.username === S.user ? ' <span class="you">you</span>' : ''}</td><td class="xr">${r.xp} XP</td></tr>`).join('') || '<tr><td colspan=3 class="dim">No scores yet. Be first.</td></tr>'}</table></div>`}
   <p class="dim sm">XP is calculated by the server from finished steps.</p>`;
 }
 
@@ -213,23 +244,23 @@ function initialCode() {
 function blockView() {
   const b = blk(), bi = BLOCKS.indexOf(b);
   if (S.code == null) S.code = initialCode();
-  const tabs = STAGES.map(s => { const lock = (s === 'guided' && !isDone(b.id, 'lesson')) || (s === 'solo' && !isDone(b.id, 'guided')); return `<button class="tab ${S.stage === s ? 'on' : ''} ${lock ? 'lock' : ''}" onclick="setStage('${s}')">${isDone(b.id, s) ? '✓ ' : lock ? '🔒 ' : ''}${s}</button>`; }).join('');
+  const tabs = STAGES.map(s => { const lock = (s === 'guided' && !isDone(b.id, 'lesson')) || (s === 'solo' && !isDone(b.id, 'guided')); return `<button class="tab ${S.stage === s ? 'on' : ''} ${lock ? 'lock' : ''}" onclick="setStage('${s}')">${isDone(b.id, s) ? ic('check', 14) + ' ' : lock ? ic('lock', 14) + ' ' : ''}${s}</button>`; }).join('');
   let left = '', n = 1, i = S.idx, actions = '';
   if (S.stage === 'lesson') {
     const sc = b.lesson[S.idx]; n = b.lesson.length;
     left = `<div class="kick">Lesson · screen ${S.idx + 1} of ${n}</div><h2>${esc(sc.title)}</h2><p>${sc.body}</p><p class="dim sm">Press Run, then change the code and run it again.</p>`;
-    actions = `<button class="primary" onclick="run()">▶ Run</button><button onclick="resetCode()">Reset</button><div class="sp"></div>${S.idx > 0 ? `<button onclick="step(-1)">Back</button>` : ''}<button class="primary" onclick="step(1)">${S.idx === n - 1 ? 'Finish lesson' : 'Next'}</button>`;
+    actions = `<button class="primary" onclick="run()">${ic('play', 14)} Run</button><button onclick="resetCode()">${ic('reset', 14)} Reset</button><div class="sp"></div>${S.idx > 0 ? `<button onclick="step(-1)">Back</button>` : ''}<button class="primary" onclick="step(1)">${S.idx === n - 1 ? 'Finish lesson' : 'Next'}</button>`;
   } else if (S.stage === 'guided') {
     const g = b.guided[S.idx]; n = b.guided.length;
-    left = `<div class="kick">Guided build · step ${S.idx + 1} of ${n}</div><h2>${esc(g.title)}</h2><p>${g.text}</p>${hintHtml(g.hints)}<p><button onclick="hint(${g.hints.length})" ${S.hints >= g.hints.length ? 'disabled' : ''}>💡 Hint ${S.hints}/${g.hints.length}</button></p>`;
-    actions = `<button class="primary" onclick="check()">✓ Check</button><button onclick="run()">▶ Run</button><button onclick="resetCode()">Reset</button><div class="sp"></div>${S.solved ? `<button class="primary pulse" onclick="step(1)">${S.idx === n - 1 ? 'Finish build' : 'Next step →'}</button>` : ''}`;
+    left = `<div class="kick">Guided build · step ${S.idx + 1} of ${n}</div><h2>${esc(g.title)}</h2><p>${g.text}</p>${hintHtml(g.hints)}<p><button onclick="hint(${g.hints.length})" ${S.hints >= g.hints.length ? 'disabled' : ''}>${ic('bulb', 14)} Hint ${S.hints}/${g.hints.length}</button></p>`;
+    actions = `<button class="primary" onclick="check()">${ic('check', 14)} Check</button><button onclick="run()">${ic('play', 14)} Run</button><button onclick="resetCode()">${ic('reset', 14)} Reset</button><div class="sp"></div>${S.solved ? `<button class="primary pulse" onclick="step(1)">${S.idx === n - 1 ? 'Finish build' : 'Next step'}</button>` : ''}`;
   } else {
     const so = b.solo; n = 1;
-    left = `<div class="kick">Solo challenge · random tests every run</div><h2>${esc(b.title)}</h2><p>${so.text}</p>${hintHtml(so.hints)}<p><button onclick="hint(${so.hints.length})" ${S.hints >= so.hints.length ? 'disabled' : ''}>💡 Hint ${S.hints}/${so.hints.length}</button></p>` + (S.solved ? learnedHtml(b, bi) : '');
-    actions = `<button class="primary" onclick="check()">⚡ Run tests</button><button onclick="run()">▶ Run</button><button onclick="resetCode()">Reset</button>`;
+    left = `<div class="kick">Solo challenge · random tests every run</div><h2>${esc(b.title)}</h2><p>${so.text}</p>${hintHtml(so.hints)}<p><button onclick="hint(${so.hints.length})" ${S.hints >= so.hints.length ? 'disabled' : ''}>${ic('bulb', 14)} Hint ${S.hints}/${so.hints.length}</button></p>` + (S.solved ? learnedHtml(b, bi) : '');
+    actions = `<button class="primary" onclick="check()">${ic('bolt', 14)} Run tests</button><button onclick="run()">${ic('play', 14)} Run</button><button onclick="resetCode()">${ic('reset', 14)} Reset</button>`;
   }
   const pct = S.stage === 'solo' ? (S.solved ? 100 : 0) : Math.round(100 * (S.idx + (S.stage === 'guided' && S.solved ? 1 : 0)) / n);
-  return `<div class="wrap blockw"><div class="crumbs"><a href="#/track/${S.lang}">← ${LANGS[S.lang]} track</a><span class="dim">Block ${bi + 1} · ${esc(b.title)}</span></div><div class="tabs">${tabs}</div><div class="pg"><i style="width:${pct}%"></i></div><div class="split"><div class="card lessonc">${left}</div><div class="work">
+  return `<div class="wrap blockw"><div class="crumbs"><a href="#/track/${S.lang}">${ic('back', 14)} ${LANGS[S.lang]} track</a><span class="dim">Block ${bi + 1} · ${esc(b.title)}</span></div><div class="tabs">${tabs}</div><div class="pg"><i style="width:${pct}%"></i></div><div class="split"><div class="card lessonc">${left}</div><div class="work">
   <div class="editor"><div class="gutter" id="gut"></div><div class="ecode"><pre class="hl" id="hl" aria-hidden="true"></pre><textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="code editor"></textarea></div></div>
   <div class="row acts2">${actions}</div><div class="out" id="out">${S.out || '<span class="dim">Output appears here. Ctrl+Enter runs your code.</span>'}</div></div></div></div>`;
 }
@@ -237,7 +268,7 @@ function hint(max) { S.hints = Math.min(S.hints + 1, max); show(blockView(), 'bl
 const hintHtml = h => h.slice(0, S.hints).map(x => `<div class="hint">${esc(x)}</div>`).join('');
 function learnedHtml(b, bi) {
   const nx = BLOCKS[bi + 1];
-  return `<h2 class="ok">Block cleared</h2><div class="learned"><b>What you learned</b><ul>${b.learned.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div><b>A clean solution to compare with yours:</b><pre class="sol">${esc(b.solo.ref[S.lang])}</pre><div class="row"><a class="btn" href="#/track/${S.lang}">Back to map</a>${nx ? `<a class="btn primary" href="#/learn/${S.lang}/${nx.id}">Next: ${esc(nx.title)} →</a>` : `<a class="btn primary" href="#/dashboard">Dashboard</a>`}</div>`;
+  return `<h2 class="ok">Block cleared</h2><div class="learned"><b>What you learned</b><ul>${b.learned.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div><b>A clean solution to compare with yours:</b><pre class="sol">${esc(b.solo.ref[S.lang])}</pre><div class="row"><a class="btn" href="#/track/${S.lang}">Back to map</a>${nx ? `<a class="btn primary" href="#/learn/${S.lang}/${nx.id}">Next: ${esc(nx.title)} ${ic('arrow', 14)}</a>` : `<a class="btn primary" href="#/dashboard">Dashboard</a>`}</div>`;
 }
 /* syntax highlight overlay */
 const KW = { js: 'let const var function return if else for while of in new true false null undefined break continue switch case class typeof', py: 'def return if elif else for while in not and or True False None break continue import from class lambda pass is range' };
@@ -284,7 +315,7 @@ async function check() {
   checks.forEach((c, k) => {
     const x = r.results[k], ok = x && x.ok && same(x.v, c.expect); if (ok) pass++;
     const got = !x ? '?' : x.ok ? (x.v === null ? 'nothing (did you return it?)' : JSON.stringify(x.v)) : x.e;
-    h += `<div class="test ${ok ? 'ok' : 'err'}" style="--d:${k * 90}ms"><span class="tk">${ok ? '✓' : '✗'}</span> <code>${esc(c.expr)}</code>${ok ? '' : `<div class="why">expected ${esc(JSON.stringify(c.expect))}, got ${esc(got)}</div>`}</div>`;
+    h += `<div class="test ${ok ? 'ok' : 'err'}" style="--d:${k * 90}ms"><span class="tk">${ok ? ic('check', 14) : ic('x', 14)}</span> <code>${esc(c.expr)}</code>${ok ? '' : `<div class="why">expected ${esc(JSON.stringify(c.expect))}, got ${esc(got)}</div>`}</div>`;
   });
   const all = pass === checks.length;
   h = `<div class="t ${all ? 'ok' : ''}">${pass}/${checks.length} tests passed</div>` + h;
@@ -315,7 +346,7 @@ function levelComplete(b) {
   const m = document.createElement('div'); m.className = 'modal';
   m.innerHTML = `<canvas id="conf"></canvas><div class="mcard"><div class="mk">${bi === BLOCKS.length - 1 ? 'Track complete' : 'Block cleared'}</div><h1>${esc(b.title)}</h1><div class="gain"><span id="gx">0</span> XP</div><div class="dim">${first ? 'earned this block' : 'already cleared, replay for fun'}</div>
   ${ra.i > rb.i ? `<div class="rankup">Rank up: <b>${ra.name}</b></div>` : `<div class="pg pgb"><i style="width:${rb.pct}%" id="mbar"></i></div><div class="dim sm">${ra.next ? (ra.to - after) + ' XP to ' + ra.next : 'Top rank'}</div>`}
-  <div class="row cen">${nx ? `<a class="btn primary" href="#/learn/${S.lang}/${nx.id}" onclick="closeModal()">Next: ${esc(nx.title)} →</a>` : ''}<button onclick="closeModal()">Review solution</button><a class="btn" href="#/track/${S.lang}" onclick="closeModal()">Map</a></div></div>`;
+  <div class="row cen">${nx ? `<a class="btn primary" href="#/learn/${S.lang}/${nx.id}" onclick="closeModal()">Next: ${esc(nx.title)} ${ic('arrow', 14)}</a>` : ''}<button onclick="closeModal()">Review solution</button><a class="btn" href="#/track/${S.lang}" onclick="closeModal()">Map</a></div></div>`;
   document.body.appendChild(m);
   countUp($('#gx'), first ? BLOCK_XP : 0, 1100); setTimeout(() => { const mb = $('#mbar'); if (mb) mb.style.width = ra.pct + '%'; }, 200);
   confetti($('#conf'));

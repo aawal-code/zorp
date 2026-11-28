@@ -1,6 +1,16 @@
 // Known blocks and their XP. XP is computed on the server from completed steps only.
 module.exports = {
   LANGS: ['js', 'py'],
+  RANKS: [['Rookie', 0], ['Coder', 100], ['Hacker', 300], ['Wizard', 600], ['Architect', 1000], ['Legend', 1500]],
+  rankIdx(xp) { let i = 0; module.exports.RANKS.forEach((r, k) => { if (xp >= r[1]) i = k; }); return i; },
+  AVATARS: ['terminal', 'bolt', 'rocket', 'ghost', 'cube', 'bug', 'flame', 'brackets', 'chip', 'crown', 'planet', 'star'],
+  COLORS: ['#C6F94B', '#46E3FF', '#ffb347', '#ff6b9a', '#b794ff', '#ff6b6b', '#6dffa3', '#e8eef5'],
+  totalXp(done) { return module.exports.LANGS.reduce((s, l) => s + module.exports.xpFor(done, l), 0); },
+  blocksCleared(done) { const o = {}; for (const l of module.exports.LANGS) o[l] = Object.keys(module.exports.BLOCKS).filter(b => done[l] && done[l][b] && done[l][b].lesson && done[l][b].guided && done[l][b].solo).length; return o; },
+  cleanProfile(p) {
+    const B = module.exports; p = p && typeof p === 'object' ? p : {};
+    return { avatar: B.AVATARS.includes(p.avatar) ? p.avatar : 'terminal', color: B.COLORS.includes(p.color) ? p.color : B.COLORS[0], bio: String(p.bio || '').replace(/[\u0000-\u001f<>]/g, ' ').slice(0, 140) };
+  },
   IDS: ['vars', 'decide', 'loops', 'lists', 'strings', 'dicts', 'transform', 'recursion', 'search', 'boss'],
   BLOCKS: Object.fromEntries(['vars', 'decide', 'loops', 'lists', 'strings', 'dicts', 'transform', 'recursion', 'search', 'boss'].map(i => [i, { lesson: 10, guided: 25, solo: 60 }])),
   diff(a, b) { const out = []; const A = module.exports.clean(a), Bn = module.exports.clean(b); for (const l of Object.keys(Bn)) for (const bl of Object.keys(Bn[l])) for (const st of Object.keys(Bn[l][bl])) if (!(A[l] && A[l][bl] && A[l][bl][st])) out.push({ l, b: bl, s: st }); return out; },
