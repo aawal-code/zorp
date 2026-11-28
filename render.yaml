@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: zorp-api
+    runtime: node
+    region: frankfurt
+    plan: free
+    rootDir: server
+    buildCommand: npm install
+    startCommand: node server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: APP_SECRET
+        generateValue: true
+      - key: CORS_ORIGIN
+        value: https://aawal-code.github.io

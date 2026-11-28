@@ -7,7 +7,9 @@ const S = { token: localStorage.zorpToken || null, user: localStorage.zorpUser |
 
 /* ---------- api + progress ---------- */
 async function api(path, opts = {}) {
-  const r = await fetch(API + path, { ...opts, headers: { 'content-type': 'application/json', ...(S.token ? { authorization: 'Bearer ' + S.token } : {}) } });
+  const wt = setTimeout(() => toast('Waking the server up. This can take up to a minute the first time.'), 4000);
+  let r;
+  try { r = await fetch(API + path, { ...opts, headers: { 'content-type': 'application/json', ...(S.token ? { authorization: 'Bearer ' + S.token } : {}) } }); } finally { clearTimeout(wt); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { const e = new Error(j.error || 'Request failed'); e.status = r.status; throw e; }
   return j;
