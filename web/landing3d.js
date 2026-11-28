@@ -35,9 +35,9 @@ window.Logo3D = { mount(el) {
   }
   const sb = { depth: .2, bevelEnabled: true, bevelThickness: .05, bevelSize: .04, bevelSegments: 3, curveSegments: 8 };
   const chev = new THREE.Mesh(new THREE.ExtrudeGeometry(stroke([[-1.2, .85], [-.1, 0], [-1.2, -.85]], .13), sb), lm); tilt.add(chev);
-  const cur = new THREE.Mesh(new THREE.ExtrudeGeometry(rr(.92, .3, .06), sb), curM); cur.position.set(1.0, -.45, .5); tilt.add(cur);
+  const cur = new THREE.Mesh(new THREE.ExtrudeGeometry(rr(.92, .3, .06), sb), curM); cur.position.set(1.0, -.45, .3); tilt.add(cur);
   const zsh = new THREE.Mesh(new THREE.ExtrudeGeometry(stroke([[-1.0, 1.05], [1.0, 1.05], [-1.0, -1.05], [1.0, -1.05]], .15), sb), lm); tilt.add(zsh);
-  chev.position.z = .5; zsh.position.z = .5;
+  chev.position.z = .3; zsh.position.z = .3;
   const pr = [new Part(rim, 70, 15), new Part(face, 80, 15), new Part(chev, 100, 13), new Part(cur, 90, 12), new Part(zsh, 100, 13)];
   pr[0].o.position.z = -.3;
   // pixel cubes
@@ -60,12 +60,12 @@ window.Logo3D = { mount(el) {
   function layout() {
     if (state === 0) {
       pr[0].to([0, 0, -.3], [0, 0, 0], [1, 1, 1]); pr[1].to([0, 0, -.05], [0, 0, 0], [1, 1, 1]);
-      pr[2].to([0, 0, .5], [0, 0, 0], [1, 1, 1]); pr[3].to([1.0, -.45, .5], [0, 0, 0], [1, 1, 1]);
-      pr[4].to([0, 0, .5], [0, 0, -1.4], [.001, .001, .001]); curTarget.copy(cyan);
+      pr[2].to([0, 0, .3], [0, 0, 0], [1, 1, 1]); pr[3].to([1.0, -.45, .3], [0, 0, 0], [1, 1, 1]);
+      pr[4].to([0, 0, .3], [0, 0, -1.4], [.001, .001, .001]); curTarget.copy(cyan);
     } else if (state === 1) {
       pr[0].to([0, 0, -.3], [0, 0, 0], [1, 1, 1]); pr[1].to([0, 0, -.05], [0, 0, 0], [1, 1, 1]);
-      pr[2].to([0, 0, .5], [0, 0, 1.4], [.001, .001, .001]); pr[3].to([1.0, -.45, .5], [0, 0, 1.4], [.001, .001, .001]);
-      pr[4].to([0, 0, .5], [0, 0, 0], [1, 1, 1]); curTarget.copy(lime);
+      pr[2].to([0, 0, .3], [0, 0, 1.4], [.001, .001, .001]); pr[3].to([1.0, -.45, .3], [0, 0, 1.4], [.001, .001, .001]);
+      pr[4].to([0, 0, .3], [0, 0, 0], [1, 1, 1]); curTarget.copy(lime);
     } else {
       pr.forEach(p => p.to([p.o.position.x * .2, p.o.position.y * .2, -2], [0, 0, 0], [.001, .001, .001]));
     }
