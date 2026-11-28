@@ -120,3 +120,4 @@ button.ghost,.ghostl{background:none;border:1px solid var(--line);color:var(--di
 .split>*,.work{min-width:0}
 .modal{overflow:hidden}
 html,body{overflow-x:hidden}
+@media(max-width:600px){.authc{margin:5vh 14px 0;max-width:none}.center{margin-left:14px;margin-right:14px}}
