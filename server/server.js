@@ -1,0 +1,86 @@
+const http = require('http'), crypto = require('crypto'), fs = require('fs'), path = require('path');
+const store = require('./store');
+const B = require('./blocks');
+const SECRET = process.env.APP_SECRET || 'dev-only-secret';
+const PORT = process.env.PORT || 8787;
+const ORIGIN = process.env.CORS_ORIGIN || '*';
+const WEB = process.env.WEB_DIR || path.join(__dirname, '..', 'web');
+
+const hashPw = (pw, salt = crypto.randomBytes(16).toString('hex')) => salt + ':' + crypto.scryptSync(pw, salt, 32).toString('hex');
+const checkPw = (pw, stored) => { const [s, h] = stored.split(':'); const x = hashPw(pw, s).split(':')[1]; return crypto.timingSafeEqual(Buffer.from(x), Buffer.from(h)); };
+const sign = s => crypto.createHmac('sha256', SECRET).update(s).digest('base64url');
+const makeToken = id => { const p = id + '.' + (Date.now() + 30 * 864e5); return p + '.' + sign(p); };
+function readToken(t) {
+  const [id, exp, sig] = String(t || '').split('.');
+  if (!sig || sign(id + '.' + exp) !== sig || Date.now() > +exp) return null;
+  return +id;
+}
+const hits = new Map();
+function limited(ip) {
+  const now = Date.now(), a = (hits.get(ip) || []).filter(t => now - t < 60000);
+  a.push(now); hits.set(ip, a); return a.length > 20;
+}
+function send(res, code, obj) {
+  res.writeHead(code, { 'content-type': 'application/json', 'access-control-allow-origin': ORIGIN, 'access-control-allow-headers': 'content-type,authorization', 'access-control-allow-methods': 'GET,POST,PUT,OPTIONS' });
+  res.end(JSON.stringify(obj));
+}
+const body = req => new Promise((ok, no) => { let d = ''; req.on('data', c => { d += c; if (d.length > 50000) { req.destroy(); no(); } }); req.on('end', () => { try { ok(JSON.parse(d || '{}')); } catch { ok({}); } }); });
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json' };
+
+async function api(req, res, url) {
+  if (req.method === 'OPTIONS') return send(res, 204, {});
+  const ip = req.socket.remoteAddress;
+  const r = url.pathname;
+  if (r === '/api/health') return send(res, 200, { ok: true });
+  if (r === '/api/signup' || r === '/api/login') {
+    if (limited(ip)) return send(res, 429, { error: 'Too many tries. Wait a minute.' });
+    const { username, password } = await body(req);
+    if (typeof username !== 'string' || typeof password !== 'string') return send(res, 400, { error: 'Missing fields.' });
+    if (r === '/api/signup') {
+      if (!/^[A-Za-z0-9_]{3,20}$/.test(username)) return send(res, 400, { error: 'Username: 3-20 letters, numbers or _.' });
+      if (password.length < 6 || password.length > 100) return send(res, 400, { error: 'Password needs at least 6 characters.' });
+      const id = await store.createUser(username, hashPw(password));
+      if (!id) return send(res, 409, { error: 'That username is taken.' });
+      return send(res, 200, { token: makeToken(id), username });
+    }
+    const u = await store.userByName(username);
+    if (!u || !checkPw(password, u.hash)) return send(res, 401, { error: 'Wrong username or password.' });
+    return send(res, 200, { token: makeToken(u.id), username: u.username });
+  }
+  if (r === '/api/leaderboard') {
+    const lang = url.searchParams.get('lang');
+    const rows = (await store.allProgress()).map(p => {
+      const done = B.clean((p.data || {}).done);
+      const xp = lang && lang !== 'all' ? B.xpFor(done, lang) : B.LANGS.reduce((s, l) => s + B.xpFor(done, l), 0);
+      return { username: p.username, xp };
+    }).filter(x => x.xp > 0).sort((a, b) => b.xp - a.xp).slice(0, 25);
+    return send(res, 200, { rows });
+  }
+  const m = /^Bearer (.+)$/.exec(req.headers.authorization || '');
+  const uid = m && readToken(m[1]);
+  const user = uid && await store.userById(uid);
+  if (!user) return send(res, 401, { error: 'Not signed in.' });
+  if (r === '/api/me') return send(res, 200, { username: user.username });
+  if (r === '/api/progress') {
+    const cur = (await store.getProgress(uid)) || { done: {}, prefs: {} };
+    if (req.method === 'PUT') {
+      const inc = await body(req);
+      const next = { done: B.merge(cur.done, inc.done), prefs: typeof inc.prefs === 'object' && inc.prefs ? { lang: String(inc.prefs.lang || '').slice(0, 8) } : cur.prefs };
+      await store.saveProgress(uid, next);
+      return send(res, 200, next);
+    }
+    return send(res, 200, cur);
+  }
+  send(res, 404, { error: 'Not found.' });
+}
+
+http.createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url, 'http://x');
+    if (url.pathname.startsWith('/api/')) return await api(req, res, url);
+    let f = path.normalize(path.join(WEB, url.pathname === '/' ? 'index.html' : url.pathname));
+    if (!f.startsWith(WEB) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end('Not found'); }
+    res.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-cache' });
+    fs.createReadStream(f).pipe(res);
+  } catch (e) { console.error(e); try { send(res, 500, { error: 'Server error.' }); } catch {} }
+}).listen(PORT, async () => { await store.init(); console.log('zorp on', PORT); });
