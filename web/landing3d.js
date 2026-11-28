@@ -19,17 +19,26 @@ window.Logo3D = { mount(el) {
   const rimM = new THREE.MeshStandardMaterial({ color: lime, emissive: lime, emissiveIntensity: .3, metalness: .2, roughness: .4 });
   const rimS = rr(4.1, 4.1, 1.0); rimS.holes.push(rr(3.7, 3.7, .8)); const rim = new THREE.Mesh(new THREE.ExtrudeGeometry(rimS, { depth: .5, ...bevel }), rimM); rim.position.z = -.3; tilt.add(rim);
   const face = new THREE.Mesh(new THREE.ExtrudeGeometry(rr(3.8, 3.8, .85), { depth: .5, ...bevel }), new THREE.MeshStandardMaterial({ color: '#141b22', emissive: '#0a1218', metalness: .25, roughness: .55 })); face.position.z = -.05; tilt.add(face);
-  const lm = new THREE.MeshStandardMaterial({ color: lime, emissive: lime, emissiveIntensity: .9, roughness: .25 });
-  const L1 = 1.39, capG = new THREE.CapsuleGeometry(.17, L1, 6, 16);
-  const b1 = new THREE.Mesh(capG, lm), b2 = new THREE.Mesh(capG, lm); tilt.add(b1, b2);
-  const curM = new THREE.MeshStandardMaterial({ color: cyan, emissive: cyan, emissiveIntensity: .8 });
-  const cur = new THREE.Mesh(new THREE.BoxGeometry(1, .38, .34), curM); tilt.add(cur);
-  const A = Math.atan2(.85, 1.1);
-  const zm = (len, mat) => new THREE.Mesh(new THREE.CapsuleGeometry(.17, len, 8, 20), mat);
-  const dm = new THREE.MeshStandardMaterial({ color: cyan, emissive: cyan, emissiveIntensity: .8, roughness: .25 });
-  const zt = zm(1.9, lm), zb = zm(1.9, lm), zd = zm(Math.hypot(1.9, 2.1), dm); tilt.add(zt, zb, zd);
-  const pr = [new Part(rim, 70, 15), new Part(face, 80, 15), new Part(b1, 110, 12), new Part(b2, 100, 12), new Part(cur, 90, 11), new Part(zt, 100, 12), new Part(zb, 100, 12), new Part(zd, 90, 11)];
-  [5, 6, 7].forEach(i => { pr[i].s.forEach(q => { q.x = .001; q.t = .001; }); });
+  const lm = new THREE.MeshStandardMaterial({ color: lime, emissive: lime, emissiveIntensity: .9, roughness: .3 });
+  const curM = new THREE.MeshStandardMaterial({ color: cyan, emissive: cyan, emissiveIntensity: .8, roughness: .3 });
+  // one solid stroke polygon from a polyline (miter joins)
+  function stroke(pts, hw) {
+    const n = pts.length, nm = [], L = [], R = [];
+    for (let k = 0; k < n - 1; k++) { const dx = pts[k + 1][0] - pts[k][0], dy = pts[k + 1][1] - pts[k][1], d = Math.hypot(dx, dy); nm.push([-dy / d, dx / d]); }
+    for (let k = 0; k < n; k++) {
+      let mx_, my_, len;
+      if (k === 0) { mx_ = nm[0][0]; my_ = nm[0][1]; len = hw; } else if (k === n - 1) { mx_ = nm[n - 2][0]; my_ = nm[n - 2][1]; len = hw; }
+      else { const a = nm[k - 1], b = nm[k]; mx_ = a[0] + b[0]; my_ = a[1] + b[1]; const d = Math.hypot(mx_, my_); mx_ /= d; my_ /= d; len = hw / (mx_ * a[0] + my_ * a[1]); }
+      L.push([pts[k][0] + mx_ * len, pts[k][1] + my_ * len]); R.push([pts[k][0] - mx_ * len, pts[k][1] - my_ * len]);
+    }
+    const all = L.concat(R.reverse()), sh = new THREE.Shape(); sh.moveTo(all[0][0], all[0][1]); all.slice(1).forEach(p => sh.lineTo(p[0], p[1])); sh.closePath(); return sh;
+  }
+  const sb = { depth: .2, bevelEnabled: true, bevelThickness: .05, bevelSize: .04, bevelSegments: 3, curveSegments: 8 };
+  const chev = new THREE.Mesh(new THREE.ExtrudeGeometry(stroke([[-1.2, .85], [-.1, 0], [-1.2, -.85]], .13), sb), lm); tilt.add(chev);
+  const cur = new THREE.Mesh(new THREE.ExtrudeGeometry(rr(.92, .3, .06), sb), curM); cur.position.set(1.0, -.45, .5); tilt.add(cur);
+  const zsh = new THREE.Mesh(new THREE.ExtrudeGeometry(stroke([[-1.0, 1.05], [1.0, 1.05], [-1.0, -1.05], [1.0, -1.05]], .15), sb), lm); tilt.add(zsh);
+  chev.position.z = .5; zsh.position.z = .5;
+  const pr = [new Part(rim, 70, 15), new Part(face, 80, 15), new Part(chev, 100, 13), new Part(cur, 90, 12), new Part(zsh, 100, 13)];
   pr[0].o.position.z = -.3;
   // pixel cubes
   const cubeG = new THREE.BoxGeometry(.62, .62, .62), cubes = [], zmap = ['11111', '00010', '00100', '01000', '11111'];
@@ -46,22 +55,19 @@ window.Logo3D = { mount(el) {
   const pts = new THREE.Points(pg, new THREE.PointsMaterial({ color: lime, size: .05, transparent: true, opacity: .7 })); scene.add(pts);
 
   // ---- state machine: 0 = logo B, 1 = Z, 2 = pixel ----
-  const NAMES = ['B', 'Z', 'PIXEL']; let state = 2, ex = 0, exT = 0;
+  const NAMES = ['B', 'Z', 'PIXEL']; let state = 2;
   const curTarget = cyan.clone();
   function layout() {
-    const e = ex, z = .8 * e;
     if (state === 0) {
-      pr[0].to([0, 0, -.3 - .9 * e], [0, 0, 0], [1, 1, 1]); pr[1].to([0, 0, -.05 - .4 * e], [0, 0, 0], [1, 1, 1]);
-      pr[2].to([-.65, .425, .75 + z], [0, 0, -(A + Math.PI / 2)], [1, 1, 1]); pr[3].to([-.65, -.425, .75 + z * 1.1], [0, 0, A - Math.PI / 2], [1, 1, 1]);
-      pr[4].to([1.0, -.45, .75 + z * 1.6], [0, 0, 0], [1, 1, 1]); curTarget.copy(cyan);
-      pr[5].to([0, 1.05, .2], [0, 0, 1.57], [.001, .001, .001]); pr[6].to([0, -1.05, .2], [0, 0, 1.57], [.001, .001, .001]); pr[7].to([0, 0, .2], [0, 0, .85], [.001, .001, .001]);
+      pr[0].to([0, 0, -.3], [0, 0, 0], [1, 1, 1]); pr[1].to([0, 0, -.05], [0, 0, 0], [1, 1, 1]);
+      pr[2].to([0, 0, .5], [0, 0, 0], [1, 1, 1]); pr[3].to([1.0, -.45, .5], [0, 0, 0], [1, 1, 1]);
+      pr[4].to([0, 0, .5], [0, 0, -1.4], [.001, .001, .001]); curTarget.copy(cyan);
     } else if (state === 1) {
       pr[0].to([0, 0, -.3], [0, 0, 0], [1, 1, 1]); pr[1].to([0, 0, -.05], [0, 0, 0], [1, 1, 1]);
-      pr[2].to([-.65, .425, .2], [0, 0, 2.2], [.001, .001, .001]); pr[3].to([-.65, -.425, .2], [0, 0, -2.2], [.001, .001, .001]); pr[4].to([1.0, -.45, .2], [0, 0, 1], [.001, .001, .001]);
-      pr[5].to([0, 1.05, .75 + z], [0, 0, Math.PI / 2], [1, 1, 1]); pr[6].to([0, -1.05, .75 + z], [0, 0, Math.PI / 2], [1, 1, 1]);
-      pr[7].to([0, 0, .75 + z * 1.5], [0, 0, -(Math.PI / 2 - Math.atan2(2.1, 1.9))], [1, 1, 1]); curTarget.copy(lime);
+      pr[2].to([0, 0, .5], [0, 0, 1.4], [.001, .001, .001]); pr[3].to([1.0, -.45, .5], [0, 0, 1.4], [.001, .001, .001]);
+      pr[4].to([0, 0, .5], [0, 0, 0], [1, 1, 1]); curTarget.copy(lime);
     } else {
-      pr.forEach((p, i) => p.to([p.o.position.x * .2, p.o.position.y * .2, -2], [0, 0, 0], [.001, .001, .001]));
+      pr.forEach(p => p.to([p.o.position.x * .2, p.o.position.y * .2, -2], [0, 0, 0], [.001, .001, .001]));
     }
     cubes.forEach(c => { if (state === 2) { c.to([c.gx, c.gy, 0], [0, 0, 0], c.lit ? [1, 1, 1] : [.38, .38, .38]); c.o.material.color.copy(c.lit ? lime : dark); c.o.material.emissiveIntensity = c.lit ? .8 : 0; } else c.to([0, 0, 0], [Math.random() * 3, Math.random() * 3, 0], [.001, .001, .001]); });
   }
@@ -92,7 +98,7 @@ window.Logo3D = { mount(el) {
   (function loop(now) {
     if (!alive) return; requestAnimationFrame(loop); if (!vis || document.hidden) { last = now; return; }
     const dt = Math.min((now - last) / 1000, 1 / 30); last = now; const t = (now - t0) / 1000;
-    hov += (hovT - hov) * Math.min(1, dt * 6); exT = Math.max(hov * .7, scrollP * 1.2); ex += (exT - ex) * Math.min(1, dt * 5); if (Math.abs(ex - exT) > .002 && state !== 2) layout();
+    hov += (hovT - hov) * Math.min(1, dt * 6); if (window.__frozen != null) { ry = window.__frozen; spinV = 0; }
     if (!drag) { const rest = Math.round(ry / (Math.PI * 2)) * Math.PI * 2; spinV += ((rest - ry) * 9 - spinV * 2.4) * dt; ry += spinV * dt; }
     else spinV *= .9;
     const rxT = my * .35 + scrollP * .5 + .06; rxv += ((rxT - rx) * 90 - rxv * 12) * dt; if (!drag) rx += rxv * dt;
@@ -101,7 +107,7 @@ window.Logo3D = { mount(el) {
     const sc = 1 - press * .06 + flash * .05; root.scale.setScalar(sc);
     pr.forEach(p => p.step(dt)); cubes.forEach(c => c.step(dt));
     flash = Math.max(0, flash - dt * 2.2); if (ringT < 1) { ringT = Math.min(1, ringT + dt * 1.4); ring.scale.setScalar(1 + ringT * 5); ring.material.opacity = (1 - ringT) * .8; } else ring.material.opacity = 0;
-    curM.color.lerp(curTarget, dt * 6); curM.emissive.copy(curM.color); curM.emissiveIntensity = .45 + .5 * (Math.sin(t * 5) > 0 ? 1 : .15) + flash;
+    curM.emissive.copy(curM.color); curM.emissiveIntensity = .45 + .5 * (Math.sin(t * 5) > 0 ? 1 : .15) + flash;
     rimM.emissiveIntensity = .35 + hov * .4 + flash * 1.2; lm.emissiveIntensity = .9 + hov * .4 + flash * 1.5;
     l1.position.set(-5 + mx * 7, 4 - my * 6, 6); l1.intensity = 70 + hov * 70 + flash * 120; l2.intensity = 55 + flash * 90;
     glow.material.opacity = .28 + hov * .2 + flash * .45 + Math.min(Math.abs(spinV) * .02, .25); glow.material.color.set(state === 1 ? '#aaf4ff' : '#ffffff');
