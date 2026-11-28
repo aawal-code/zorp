@@ -9,7 +9,7 @@ async function waitServer() {
   o.innerHTML = `<div class="wk"><img src="logo-tile.svg" class="wlogo" alt=""><h2>Waking the server up</h2><p class="dim">The free server sleeps when nobody is around. It takes up to a minute.</p><div class="bar"><i id="wbar"></i></div><div class="wrow"><span id="wline">starting container</span><span id="wpct">0%</span></div></div>`;
   document.body.appendChild(o); const t0 = Date.now();
   const iv = setInterval(() => { const el = (Date.now() - t0) / 1000, pct = Math.min(95, 95 * (1 - Math.exp(-el / 18))); $('#wbar').style.width = pct + '%'; $('#wpct').textContent = Math.floor(pct) + '%'; $('#wline').textContent = WAKE_LINES[Math.min(WAKE_LINES.length - 1, Math.floor(el / 9))] + '...'; }, 250);
-  await Srv.p; clearInterval(iv); $('#wbar').style.width = '100%'; $('#wpct').textContent = '100%'; $('#wline').textContent = 'server ready'; await sleepMs(450); o.classList.add('out'); setTimeout(() => o.remove(), 400);
+  await Srv.p; clearInterval(iv); $('#wbar').style.width = '100%'; $('#wpct').textContent = '100%'; $('#wline').textContent = 'server ready'; await sleepMs(350); await FX.burst(o.querySelector('.wlogo'), 1400); o.classList.add('out'); setTimeout(() => o.remove(), 400);
 }
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

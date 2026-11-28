@@ -42,3 +42,5 @@
 .l3dots button{padding:3px 12px;font-size:12px;border-radius:99px;background:rgba(7,8,10,.7);color:var(--dim)}
 .l3dots button.on{border-color:var(--lime);color:var(--lime)}
 .logo3d{overflow:visible}
+
+.hero{position:relative}.liq{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none}.logo3d .disc{z-index:4}

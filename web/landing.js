@@ -49,6 +49,7 @@ function mountLanding() {
   if (window.Logo3D) go3(); else window.addEventListener('logo3d', go3, { once: true });
   _io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); _io.unobserve(e.target); } }), { threshold: .15 });
   document.querySelectorAll('.rv').forEach(x => _io.observe(x));
+  const hero = document.querySelector('.hero'); _fx = [FX.mountLiquid(hero), FX.mountScroll(hero, document.getElementById('logo3d'))];
   // typing demo
   const lines = ['> let agent = "Ada";', '> function badge(name, level) {', '    return `Agent ${name}, level ${level}`;', '  }', '> badge(agent, 3)', '"Agent Ada, level 3"', '  ✓ all tests passed  +50 XP'];
   const out = document.getElementById('typed'); let li = 0, ci = 0, txt = ''; const tm = { stop: false }; _rain = tm;
@@ -62,4 +63,5 @@ function mountLanding() {
     x.fillStyle = 'rgba(7,8,10,.12)'; x.fillRect(0, 0, W, H); x.fillStyle = 'rgba(198,249,75,.35)'; x.font = '14px monospace';
     drops.forEach((d, i) => { x.fillText(chars[Math.random() * chars.length | 0], i * 18, d * 18); if (d * 18 > H && Math.random() > .975) drops[i] = 0; drops[i] += 1; }); })(0);
 }
-function unmountLanding() { if (_l3d) { _l3d(); _l3d = null; } if (_io) _io.disconnect(); if (_rain) _rain.stop = true; }
+let _fx = [];
+function unmountLanding() { _fx.forEach(f => f()); _fx = []; if (_l3d) { _l3d(); _l3d = null; } if (_io) _io.disconnect(); if (_rain) _rain.stop = true; }

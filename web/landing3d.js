@@ -9,7 +9,7 @@ class Part {
 }
 window.Logo3D = { mount(el) {
   let renderer;
-  try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' }); } catch (e) { return null; }
+  try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance', preserveDrawingBuffer: true }); } catch (e) { return null; }
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
   el.appendChild(renderer.domElement);
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(35, 1, .1, 60); cam.position.set(0, 0, 10.5);
