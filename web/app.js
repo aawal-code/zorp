@@ -3,7 +3,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const LANGS = { js: 'JavaScript', py: 'Python' };
 const XP = { lesson: 10, guided: 20, solo: 50 };
-const S = { token: localStorage.zorpToken || null, user: localStorage.zorpUser || null, lang: null, done: {}, view: 'auth', block: null, stage: 'lesson', idx: 0, hints: 0, solved: false, tests: null };
+const S = { token: localStorage.zorpToken || null, user: localStorage.zorpUser || null, lang: null, done: {}, view: 'landing', block: null, stage: 'lesson', idx: 0, hints: 0, solved: false, tests: null };
 
 /* ---------- api + progress ---------- */
 async function api(path, opts = {}) {
@@ -38,7 +38,7 @@ async function loadAfterLogin() {
   if (S.lang) { sync(); Runner.warm(S.lang === 'py' ? 'py' : 'js'); }
   render();
 }
-function logout() { delete localStorage.zorpToken; delete localStorage.zorpUser; S.token = S.user = null; S.view = 'auth'; render(); }
+function logout() { delete localStorage.zorpToken; delete localStorage.zorpUser; S.token = S.user = null; S.view = 'landing'; render(); }
 const isDone = (b, st) => !!(S.done[S.lang] && S.done[S.lang][b] && S.done[S.lang][b][st]);
 const totalXp = () => { let x = 0; const l = S.done[S.lang] || {}; for (const b in l) for (const s in l[b]) x += XP[s] || 0; return x; };
 function markDone(b, st) {
@@ -49,7 +49,8 @@ function toast(t) { const d = document.createElement('div'); d.className = 'toas
 
 /* ---------- layout ---------- */
 function topbar() {
-  return `<div class="top"><div class="brand" onclick="go('map')"><img src="logo-lockup.svg" alt="zorp" style="height:42px"></div><div class="sp"></div>` +
+  if (S.view === 'landing') return '';
+  return `<div class="top"><div class="brand" onclick="go(S.user?'map':'landing')"><img src="logo-lockup.svg" alt="zorp" style="height:42px"></div><div class="sp"></div>` +
     (S.user ? `<select onchange="setLang(this.value)" aria-label="language">${Object.entries(LANGS).map(([k, v]) => `<option value="${k}" ${k === S.lang ? 'selected' : ''}>${v}</option>`).join('')}</select>
     <span class="chip"><b>${totalXp()}</b> XP</span><button onclick="go('board')">Leaderboard</button><span class="chip">${esc(S.user)}</span><button onclick="logout()">Log out</button>` : '') + `</div>`;
 }
@@ -57,26 +58,29 @@ function go(v) { S.view = v; render(); }
 function setLang(l) { S.lang = l; saveLocal(); sync(); Runner.warm(l); render(); }
 function render() {
   const app = $('#app');
+  if (typeof unmountLanding === 'function') unmountLanding();
   let h = '';
-  if (S.view === 'auth') h = authView();
+  if (S.view === 'landing') h = landingView();
+  else if (S.view === 'auth') h = authView();
   else if (S.view === 'pick') h = pickView();
   else if (S.view === 'map') h = mapView();
   else if (S.view === 'board') h = '<div class="wrap" id="board">Loading...</div>';
   else if (S.view === 'block') h = blockView();
   app.innerHTML = topbar() + h;
+  if (S.view === 'landing') mountLanding();
   if (S.view === 'board') boardView();
   if (S.view === 'block') bindEditor();
 }
 
 /* ---------- auth + pick ---------- */
-let authMode = 'login';
+var authMode = 'login';
 function authView() {
   return `<div class="center"><div class="card"><h1>${authMode === 'login' ? 'Log in' : 'Create account'}</h1>
   <p class="dim">Your progress follows you to every device.</p>
   <label>username</label><input id="u" autocomplete="username" maxlength="20">
   <label>password</label><input id="p" type="password" autocomplete="${authMode === 'login' ? 'current-password' : 'new-password'}" onkeydown="if(event.key==='Enter')submitAuth()">
   <p class="err" id="aerr"></p>
-  <div class="row"><button class="primary" id="abtn" onclick="submitAuth()">${authMode === 'login' ? 'Log in' : 'Sign up'}</button>
+  <p><a href="#" onclick="go('landing');return false">&larr; Back</a></p><div class="row"><button class="primary" id="abtn" onclick="submitAuth()">${authMode === 'login' ? 'Log in' : 'Sign up'}</button>
   <button onclick="authMode=authMode==='login'?'signup':'login';render()">${authMode === 'login' ? 'New here? Sign up' : 'Have an account? Log in'}</button></div></div></div>`;
 }
 async function submitAuth() {
