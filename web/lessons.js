@@ -1,71 +1,242 @@
-// Block content. Phase 1: one block (Tier 1, Block 1) in English, JS + Python.
-const L = (...a) => a.join('\n');
-const BT = '`';
-const BLOCKS = [{
-  id: 'vars', tier: 1, title: 'Boot sequence: variables, text and functions',
+// Course content. Tier 1 Basics (1-3), Tier 2 Data (4-6), Tier 3 Algorithms (7-9), Boss (10).
+const E = (...l) => l.join('\n');
+const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const shuf = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = ri(0, i); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const uniq = (arr, key = x => JSON.stringify(x)) => { const s = new Set(); return arr.filter(x => { const k = key(x); if (s.has(k)) return false; s.add(k); return true; }); };
+
+const TIERS = { 1: 'Tier 1: Basics', 2: 'Tier 2: Data', 3: 'Tier 3: Algorithms', 4: 'Boss fight' };
+
+const BLOCKS = [
+{ id: 'vars', tier: 1, title: 'Boot sequence', blurb: 'Variables, text and your first function',
   lesson: [
-    { title: 'A variable is a labelled box',
-      body: 'A <b>variable</b> stores a value under a name, so you can use it later. You make one by choosing a name and giving it a value. Press <b>Run</b>, then change the value and run again.',
-      ex: { js: L('let agent = "Ada";', 'console.log(agent);'), py: L('agent = "Ada"', 'print(agent)') } },
-    { title: 'Text and numbers are different',
-      body: 'Text goes inside quotes: <code>"Ada"</code>. Numbers do not: <code>3</code>. <code>"3"</code> is text that looks like a number, and the computer treats it differently. You can glue text together with <code>+</code>.',
-      ex: { js: L('let level = 3;', 'let name = "Ada";', 'console.log("Agent " + name);', 'console.log(level + 1);', 'console.log("3" + "1");'), py: L('level = 3', 'name = "Ada"', 'print("Agent " + name)', 'print(level + 1)', 'print("3" + "1")') } },
-    { title: 'A function turns inputs into an output',
-      body: 'A <b>function</b> is a named recipe. It takes inputs (called parameters), does some work and gives back a result with <code>return</code>. Nothing happens until you <b>call</b> it with real values.',
-      ex: { js: L('function double(n) {', '  return n * 2;', '}', 'console.log(double(21));'), py: L('def double(n):', '    return n * 2', '', 'print(double(21))') } },
-    { title: 'Put values inside text',
-      body: 'Gluing with <code>+</code> gets messy. Both languages have a neater way to drop a variable into text. JavaScript uses backticks and <code>${...}</code>. Python uses an <code>f</code> before the quotes and <code>{...}</code>.',
-      ex: { js: L('let name = "Ada";', 'let level = 3;', 'console.log(' + BT + 'Agent ${name}, level ${level}' + BT + ');'), py: L('name = "Ada"', 'level = 3', 'print(f"Agent {name}, level {level}")') } },
+    { title: 'A variable is a labelled box', body: 'A <b>variable</b> stores a value under a name so you can use it later. Press <b>Run</b>, then change the value and run again.', ex: { js: E('let agent = "Ada";', 'console.log(agent);'), py: E('agent = "Ada"', 'print(agent)') } },
+    { title: 'Text and numbers are different', body: 'Text goes inside quotes: <code>"Ada"</code>. Numbers do not: <code>3</code>. <code>"3"</code> is text that looks like a number. You can glue text together with <code>+</code>.', ex: { js: E('let level = 3;', 'let name = "Ada";', 'console.log("Agent " + name);', 'console.log(level + 1);', 'console.log("3" + "1");'), py: E('level = 3', 'name = "Ada"', 'print("Agent " + name)', 'print(level + 1)', 'print("3" + "1")') } },
+    { title: 'A function turns inputs into an output', body: 'A <b>function</b> is a named recipe. It takes inputs (<b>parameters</b>), does some work and gives back a result with <code>return</code>. Nothing runs until you <b>call</b> it.', ex: { js: E('function double(n) {', '  return n * 2;', '}', 'console.log(double(21));'), py: E('def double(n):', '    return n * 2', '', 'print(double(21))') } },
+    { title: 'Put values inside text', body: 'Gluing with <code>+</code> gets messy. Template strings (JS, backticks and <code>${...}</code>) and f-strings (Python, an <code>f</code> before the quotes and <code>{...}</code>) drop values straight into text.', ex: { js: E('let name = "Ada";', 'let level = 3;', 'console.log(`Agent ${name}, level ${level}`);'), py: E('name = "Ada"', 'level = 3', 'print(f"Agent {name}, level {level}")') } },
   ],
   guided: [
-    { title: 'Make a variable', text: 'Create a variable called <code>agent</code> that holds the text <code>"Ada"</code>. Replace the blank.',
-      add: { js: L('// Step 1: a variable called agent', 'let agent = ____;'), py: L('# Step 1: a variable called agent', 'agent = ____') },
-      checks: [{ expr: 'agent', expect: 'Ada' }],
-      hints: ['Text needs quotes around it.', 'The blank is the value: put the word Ada in quotes.'] },
-    { title: 'Add a number', text: 'Create a variable called <code>level</code> that holds the <b>number</b> 3 (no quotes).',
-      add: { js: L('// Step 2: a number called level', 'let level = ____;'), py: L('# Step 2: a number called level', 'level = ____') },
-      checks: [{ expr: 'level', expect: 3 }],
-      hints: ['A number has no quotes around it.'] },
-    { title: 'Write a function', text: 'Finish <code>badge</code> so it returns text like <code>Agent Ada, level 3</code> for any agent and level. Use the two parameters, not fixed values.',
-      add: { js: L('// Step 3: a function that returns the badge text', 'function badge(agent, level) {', '  return ____;', '}'), py: L('# Step 3: a function that returns the badge text', 'def badge(agent, level):', '    return ____') },
-      checks: [{ expr: 'badge("Ada", 3)', expect: 'Agent Ada, level 3' }, { expr: 'badge("Bo", 7)', expect: 'Agent Bo, level 7' }],
-      hints: ['It must work for other names too, so use agent and level, not "Ada" and 3.', 'Build the text from "Agent ", the agent, ", level ", and the level. Screen 4 of the lesson shows a clean way.'] },
-    { title: 'Call it', text: 'Create a variable called <code>message</code> and set it to the result of calling <code>badge</code> with your <code>agent</code> and <code>level</code> variables.',
-      add: { js: L('// Step 4: call the function', 'let message = ____;'), py: L('# Step 4: call the function', 'message = ____') },
-      checks: [{ expr: 'message', expect: 'Agent Ada, level 3' }],
-      hints: ['To call a function, write its name and put the inputs in brackets.'] },
+    { title: 'Make a variable', text: 'Create a variable called <code>agent</code> holding the text <code>"Ada"</code>. Replace the blank.', add: { js: E('// Step 1', 'let agent = ____;'), py: E('# Step 1', 'agent = ____') }, checks: [{ v: 'agent', e: 'Ada' }], hints: ['Text needs quotes around it.'] },
+    { title: 'Add a number', text: 'Create <code>level</code> holding the <b>number</b> 3 (no quotes).', add: { js: E('// Step 2', 'let level = ____;'), py: E('# Step 2', 'level = ____') }, checks: [{ v: 'level', e: 3 }], hints: ['A number has no quotes.'] },
+    { title: 'Write a function', text: 'Finish <code>badge</code> so it returns text like <code>Agent Ada, level 3</code> for any agent and level. Use the parameters, not fixed values.', fn: { js: 'badge', py: 'badge' }, add: { js: E('// Step 3', 'function badge(agent, level) {', '  return ____;', '}'), py: E('# Step 3', 'def badge(agent, level):', '    return ____') }, checks: [{ a: ['Ada', 3], e: 'Agent Ada, level 3' }, { a: ['Bo', 7], e: 'Agent Bo, level 7' }], hints: ['It must work for other names too, so use agent and level.', 'Screen 4 of the lesson shows a clean way to build the text.'] },
+    { title: 'Call it', text: 'Create <code>message</code> and set it to the result of calling <code>badge</code> with your two variables.', add: { js: E('// Step 4', 'let message = ____;'), py: E('# Step 4', 'message = ____') }, checks: [{ v: 'message', e: 'Agent Ada, level 3' }], hints: ['Write the function name, then the inputs in brackets.'] },
   ],
-  solo: {
-    text: 'Write a function called <code>welcome</code> with two parameters, <code>name</code> and <code>xp</code>. It must <b>return</b> text in exactly this form: <code>Welcome back, Ada! You have 120 XP.</code> There is no scaffold this time. Tests use different values on every run.',
-    start: { js: '// write the function welcome(name, xp) here\n', py: '# write the function welcome(name, xp) here\n' },
-    gen() {
-      const names = ['Ada', 'Linus', 'Grace', 'Alan', 'Margaret', 'Dennis', 'Hedy', 'Tim', 'Nour', 'Lena', 'Omar', 'Mia'];
-      const t = [];
-      while (t.length < 5) {
-        const n = names[Math.floor(Math.random() * names.length)], x = Math.floor(Math.random() * 990) + 1;
-        if (!t.some(q => q.n === n)) t.push({ n, x });
-      }
-      return t.map(q => ({ expr: 'welcome(' + JSON.stringify(q.n) + ', ' + q.x + ')', expect: 'Welcome back, ' + q.n + '! You have ' + q.x + ' XP.' }));
-    },
-    hints: ['A function that only prints gives nothing back. Use return.', 'Mind the exact words, spaces, comma, exclamation mark and the full stop.', 'Look at screen 4 of the lesson for putting values inside text.'],
-    ref: { js: L('function welcome(name, xp) {', '  return ' + BT + 'Welcome back, ${name}! You have ${xp} XP.' + BT + ';', '}'), py: L('def welcome(name, xp):', '    return f"Welcome back, {name}! You have {xp} XP."') },
-  },
-  learned: ['A variable stores a value under a name.', 'Text goes in quotes, numbers do not.', 'A function takes parameters and gives back a value with return.', 'You can put values inside text with a template string (JS) or an f-string (Python).'],
-}];
+  solo: { text: 'Write a function <code>welcome(name, xp)</code> that <b>returns</b> exactly <code>Welcome back, Ada! You have 120 XP.</code> (with the real name and XP). Tests use different values on every run.', fn: { js: 'welcome', py: 'welcome' },
+    start: { js: '// write welcome(name, xp)\n', py: '# write welcome(name, xp)\n' },
+    gen() { return uniq(Array.from({ length: 6 }, () => [pick(['Ada', 'Linus', 'Grace', 'Alan', 'Margaret', 'Dennis', 'Hedy', 'Tim', 'Nour', 'Lena', 'Omar', 'Mia']), ri(1, 990)]), x => x[0]).slice(0, 5); },
+    solve: (n, x) => 'Welcome back, ' + n + '! You have ' + x + ' XP.',
+    hints: ['Use return, not print.', 'Mind the exact words, comma, exclamation mark and full stop.', 'Lesson screen 4 shows how to put values inside text.'],
+    ref: { js: E('function welcome(name, xp) {', '  return `Welcome back, ${name}! You have ${xp} XP.`;', '}'), py: E('def welcome(name, xp):', '    return f"Welcome back, {name}! You have {xp} XP."') } },
+  learned: ['A variable stores a value under a name.', 'Text goes in quotes, numbers do not.', 'A function takes parameters and gives back a value with return.', 'Template strings and f-strings put values inside text.'] },
+
+{ id: 'decide', tier: 1, title: 'Decisions', blurb: 'Booleans, if / else and the remainder operator',
+  lesson: [
+    { title: 'Ask a yes or no question', body: 'Comparing values gives a <b>boolean</b>: <code>true</code> or <code>false</code> (Python: <code>True</code> / <code>False</code>). Comparisons: <code>&gt;</code> <code>&lt;</code> <code>&gt;=</code> <code>&lt;=</code> and equals (<code>===</code> in JS, <code>==</code> in Python).', ex: { js: E('let age = 17;', 'console.log(age >= 18);', 'console.log(age === 17);'), py: E('age = 17', 'print(age >= 18)', 'print(age == 17)') } },
+    { title: 'if and else', body: 'An <b>if</b> runs code only when its question is true. <b>else</b> runs when it is not. Change <code>n</code> and see which branch runs.', ex: { js: E('let n = 7;', 'if (n > 5) {', '  console.log("big");', '} else {', '  console.log("small");', '}'), py: E('n = 7', 'if n > 5:', '    print("big")', 'else:', '    print("small")') } },
+    { title: 'The remainder operator', body: '<code>%</code> gives what is left after dividing. <code>10 % 3</code> is 1. A number is <b>even</b> when <code>n % 2</code> is 0. A number is divisible by 5 when <code>n % 5</code> is 0.', ex: { js: E('console.log(10 % 3);', 'console.log(8 % 2 === 0);', 'console.log(15 % 5 === 0);'), py: E('print(10 % 3)', 'print(8 % 2 == 0)', 'print(15 % 5 == 0)') } },
+    { title: 'Many branches, and / or', body: 'Chain questions with <b>else if</b> (Python: <b>elif</b>). Combine questions with <b>and</b> (JS <code>&amp;&amp;</code>) and <b>or</b> (JS <code>||</code>). The first branch that is true wins.', ex: { js: E('let t = 25;', 'if (t < 0) {', '  console.log("freezing");', '} else if (t >= 20 && t <= 30) {', '  console.log("nice");', '} else {', '  console.log("meh");', '}'), py: E('t = 25', 'if t < 0:', '    print("freezing")', 'elif t >= 20 and t <= 30:', '    print("nice")', 'else:', '    print("meh")') } },
+  ],
+  guided: [
+    { title: 'Is it even?', text: 'Finish <code>isEven(n)</code>: return true when n is even.', fn: { js: 'isEven', py: 'is_even' }, add: { js: E('function isEven(n) {', '  return ____;', '}'), py: E('def is_even(n):', '    return ____') }, checks: [{ a: [4], e: true }, { a: [7], e: false }, { a: [0], e: true }], hints: ['Even means the remainder after dividing by 2 is 0.'] },
+    { title: 'Three answers', text: 'Finish <code>sign(n)</code>: return <code>"positive"</code>, <code>"negative"</code> or <code>"zero"</code>.', fn: { js: 'sign', py: 'sign' }, add: { js: E('function sign(n) {', '  ____', '}'), py: E('def sign(n):', '    ____') }, checks: [{ a: [5], e: 'positive' }, { a: [-3], e: 'negative' }, { a: [0], e: 'zero' }], hints: ['Use if, else if, and a final return for zero.', 'Python needs the lines inside to be indented 4 spaces.'] },
+    { title: 'Combine two questions', text: 'Finish <code>inRange(n, lo, hi)</code>: true only when n is at least lo <b>and</b> at most hi.', fn: { js: 'inRange', py: 'in_range' }, add: { js: E('function inRange(n, lo, hi) {', '  return ____;', '}'), py: E('def in_range(n, lo, hi):', '    return ____') }, checks: [{ a: [5, 1, 10], e: true }, { a: [11, 1, 10], e: false }, { a: [1, 1, 10], e: true }, { a: [0, 1, 10], e: false }], hints: ['Both comparisons must be true at once.'] },
+  ],
+  solo: { text: 'Classic <b>FizzBuzz</b>. Write <code>fizzbuzz(n)</code>: return <code>"FizzBuzz"</code> if n is divisible by 15, <code>"Fizz"</code> if by 3, <code>"Buzz"</code> if by 5, otherwise the number as text (like <code>"7"</code>). Order matters.', fn: { js: 'fizzbuzz', py: 'fizzbuzz' },
+    start: { js: '// write fizzbuzz(n)\n', py: '# write fizzbuzz(n)\n' },
+    gen() { let o; do { o = [15 * ri(1, 6), 3 * pick([1, 2, 4, 7, 8, 11, 13]), 5 * pick([1, 2, 3, 4, 6, 7, 8, 9]), ri(1, 99), ri(1, 99)]; } while (new Set(o).size < 5); return shuf(o).map(x => [x]); },
+    solve: n => n % 15 === 0 ? 'FizzBuzz' : n % 3 === 0 ? 'Fizz' : n % 5 === 0 ? 'Buzz' : String(n),
+    hints: ['Check the 15 case first, otherwise a multiple of 15 would answer "Fizz".', 'Turn a number into text with String(n) in JS or str(n) in Python.'],
+    ref: { js: E('function fizzbuzz(n) {', '  if (n % 15 === 0) return "FizzBuzz";', '  if (n % 3 === 0) return "Fizz";', '  if (n % 5 === 0) return "Buzz";', '  return String(n);', '}'), py: E('def fizzbuzz(n):', '    if n % 15 == 0:', '        return "FizzBuzz"', '    if n % 3 == 0:', '        return "Fizz"', '    if n % 5 == 0:', '        return "Buzz"', '    return str(n)') } },
+  learned: ['Comparisons give true or false.', 'if / else runs different code for different answers.', 'n % 2 is 0 for even numbers.', 'Order of checks matters: the first true branch wins.'] },
+
+{ id: 'loops', tier: 1, title: 'Loops', blurb: 'Repeat work with for and while',
+  lesson: [
+    { title: 'Why loops', body: 'Computers are good at boring repetition. A <b>for loop</b> repeats code a set number of times. Here <code>i</code> counts from 1 to 5.', ex: { js: E('for (let i = 1; i <= 5; i++) {', '  console.log("round " + i);', '}'), py: E('for i in range(1, 6):', '    print("round", i)') } },
+    { title: 'Collecting a total', body: 'A common pattern: make a variable before the loop, then update it on every round.', ex: { js: E('let total = 0;', 'for (let i = 1; i <= 4; i++) {', '  total += i;', '}', 'console.log(total);'), py: E('total = 0', 'for i in range(1, 5):', '    total += i', 'print(total)') } },
+    { title: 'while: repeat until', body: 'A <b>while loop</b> repeats as long as its question stays true. Make sure something inside changes, or it never ends.', ex: { js: E('let n = 3;', 'while (n > 0) {', '  console.log(n);', '  n--;', '}', 'console.log("go!");'), py: E('n = 3', 'while n > 0:', '    print(n)', '    n -= 1', 'print("go!")') } },
+    { title: 'Loops with decisions', body: 'Put an <b>if</b> inside a loop to count only some items. Here we count the multiples of 3 up to 10.', ex: { js: E('let count = 0;', 'for (let i = 1; i <= 10; i++) {', '  if (i % 3 === 0) {', '    count++;', '  }', '}', 'console.log(count);'), py: E('count = 0', 'for i in range(1, 11):', '    if i % 3 == 0:', '        count += 1', 'print(count)') } },
+  ],
+  guided: [
+    { title: 'Add up to n', text: 'Finish <code>sumTo(n)</code>: the sum of 1 + 2 + ... + n.', fn: { js: 'sumTo', py: 'sum_to' }, add: { js: E('function sumTo(n) {', '  let total = 0;', '  for (let i = 1; i <= n; i++) {', '    ____', '  }', '  return total;', '}'), py: E('def sum_to(n):', '    total = 0', '    for i in range(1, n + 1):', '        ____', '    return total') }, checks: [{ a: [10], e: 55 }, { a: [1], e: 1 }, { a: [100], e: 5050 }], hints: ['Add i to total on every round.'] },
+    { title: 'Count down', text: 'Finish <code>countdown(n)</code>: return text like <code>"3 2 1"</code>. The loop needs one line that makes n smaller.', fn: { js: 'countdown', py: 'countdown' }, add: { js: E('function countdown(n) {', '  const out = [];', '  while (n > 0) {', '    out.push(n);', '    ____', '  }', '  return out.join(" ");', '}'), py: E('def countdown(n):', '    out = []', '    while n > 0:', '        out.append(n)', '        ____', '    return " ".join(map(str, out))') }, checks: [{ a: [3], e: '3 2 1' }, { a: [1], e: '1' }, { a: [0], e: '' }], hints: ['Without this line the loop never ends.', 'Take 1 away from n.'] },
+    { title: 'Count the evens', text: 'Finish <code>countEvens(n)</code>: how many even numbers are there from 1 to n? Fill in the question.', fn: { js: 'countEvens', py: 'count_evens' }, add: { js: E('function countEvens(n) {', '  let count = 0;', '  for (let i = 1; i <= n; i++) {', '    if (____) {', '      count++;', '    }', '  }', '  return count;', '}'), py: E('def count_evens(n):', '    count = 0', '    for i in range(1, n + 1):', '        if ____:', '            count += 1', '    return count') }, checks: [{ a: [10], e: 5 }, { a: [7], e: 3 }, { a: [1], e: 0 }], hints: ['Same test as the isEven function from before.'] },
+  ],
+  solo: { text: 'Write <code>sumMultiples(n)</code>: the sum of all numbers <b>below</b> n that are multiples of 3 or 5. For n = 10 that is 3 + 5 + 6 + 9 = 23.', fn: { js: 'sumMultiples', py: 'sum_multiples' },
+    start: { js: '// write sumMultiples(n)\n', py: '# write sum_multiples(n)\n' },
+    gen() { return uniq([10, ri(11, 60), ri(61, 300), ri(301, 1000), ri(2, 9)], x => x).map(x => [x]); },
+    solve: n => { let s = 0; for (let i = 1; i < n; i++) if (i % 3 === 0 || i % 5 === 0) s += i; return s; },
+    hints: ['Loop from 1 while i is less than n (not equal to).', 'Use or to test both multiples, and add each match once.'],
+    ref: { js: E('function sumMultiples(n) {', '  let total = 0;', '  for (let i = 1; i < n; i++) {', '    if (i % 3 === 0 || i % 5 === 0) total += i;', '  }', '  return total;', '}'), py: E('def sum_multiples(n):', '    total = 0', '    for i in range(1, n):', '        if i % 3 == 0 or i % 5 == 0:', '            total += i', '    return total') } },
+  learned: ['A for loop repeats a set number of times.', 'Make an accumulator variable before the loop and update it inside.', 'A while loop needs something inside that changes.', 'if inside a loop lets you count or add only some items.'] },
+
+{ id: 'lists', tier: 2, title: 'Lists', blurb: 'Store many values and work through them',
+  lesson: [
+    { title: 'A list holds many values', body: 'A <b>list</b> (JS: <b>array</b>) keeps values in order. Positions start at <b>0</b>, so the first item is index 0. The length tells you how many items there are.', ex: { js: E('let nums = [4, 8, 15, 16];', 'console.log(nums[0]);', 'console.log(nums.length);'), py: E('nums = [4, 8, 15, 16]', 'print(nums[0])', 'print(len(nums))') } },
+    { title: 'Add things', body: 'Add to the end of a list with <b>push</b> (Python: <b>append</b>).', ex: { js: E('let nums = [1, 2];', 'nums.push(3);', 'console.log(nums);'), py: E('nums = [1, 2]', 'nums.append(3)', 'print(nums)') } },
+    { title: 'Go through every item', body: 'Loop over a list to use each item. No index needed.', ex: { js: E('let nums = [3, 5, 7];', 'let total = 0;', 'for (const n of nums) {', '  total += n;', '}', 'console.log(total);'), py: E('nums = [3, 5, 7]', 'total = 0', 'for n in nums:', '    total += n', 'print(total)') } },
+    { title: 'Build a new list', body: 'Start with an empty list, loop, and add only the items you want. This is called <b>filtering</b>.', ex: { js: E('let nums = [1, 2, 3, 4, 5, 6];', 'let big = [];', 'for (const n of nums) {', '  if (n > 3) {', '    big.push(n);', '  }', '}', 'console.log(big);'), py: E('nums = [1, 2, 3, 4, 5, 6]', 'big = []', 'for n in nums:', '    if n > 3:', '        big.append(n)', 'print(big)') } },
+  ],
+  guided: [
+    { title: 'Sum a list', text: 'Finish <code>total(nums)</code>: add up every number in the list.', fn: { js: 'total', py: 'total' }, add: { js: E('function total(nums) {', '  let sum = 0;', '  for (const n of nums) {', '    ____', '  }', '  return sum;', '}'), py: E('def total(nums):', '    sum_ = 0', '    for n in nums:', '        ____', '    return sum_') }, checks: [{ a: [[1, 2, 3, 4]], e: 10 }, { a: [[]], e: 0 }, { a: [[5]], e: 5 }], hints: ['The running total variable is called sum (Python: sum_). Add n to it.'] },
+    { title: 'Find the biggest', text: 'Finish <code>biggest(nums)</code>: start with the first item as the best, replace it when you find a bigger one.', fn: { js: 'biggest', py: 'biggest' }, add: { js: E('function biggest(nums) {', '  let best = nums[0];', '  for (const n of nums) {', '    ____', '  }', '  return best;', '}'), py: E('def biggest(nums):', '    best = nums[0]', '    for n in nums:', '        ____', '    return best') }, checks: [{ a: [[3, 9, 2]], e: 9 }, { a: [[-5, -2, -9]], e: -2 }, { a: [[7]], e: 7 }], hints: ['If n is greater than best, set best to n.', 'In Python the line inside an if must be indented 4 more spaces.'] },
+    { title: 'Keep only the evens', text: 'Finish <code>onlyEven(nums)</code>: return a new list with just the even numbers. Fill in what happens when n is even.', fn: { js: 'onlyEven', py: 'only_even' }, add: { js: E('function onlyEven(nums) {', '  const result = [];', '  for (const n of nums) {', '    if (n % 2 === 0) {', '      ____', '    }', '  }', '  return result;', '}'), py: E('def only_even(nums):', '    result = []', '    for n in nums:', '        if n % 2 == 0:', '            ____', '    return result') }, checks: [{ a: [[1, 2, 3, 4, 6]], e: [2, 4, 6] }, { a: [[1, 3]], e: [] }], hints: ['Add n to result with push (JS) or append (Python).'] },
+  ],
+  solo: { text: 'Write <code>evenSquares(nums)</code>: return a new list containing the <b>square</b> of every even number, in the same order. <code>[1, 2, 3, 4]</code> becomes <code>[4, 16]</code>.', fn: { js: 'evenSquares', py: 'even_squares' },
+    start: { js: '// write evenSquares(nums)\n', py: '# write even_squares(nums)\n' },
+    gen() { const mk = () => { const l = Array.from({ length: ri(5, 9) }, () => ri(1, 30)); if (!l.some(x => x % 2 === 0)) l[0] = 8; return [l]; }; return [[[]], [[5, 7]], mk(), mk(), mk()]; },
+    solve: l => l.filter(x => x % 2 === 0).map(x => x * x),
+    hints: ['Filter first (is it even?), then square: n * n.', 'Start with an empty result list and add to it inside the loop.'],
+    ref: { js: E('function evenSquares(nums) {', '  const out = [];', '  for (const n of nums) {', '    if (n % 2 === 0) out.push(n * n);', '  }', '  return out;', '}'), py: E('def even_squares(nums):', '    out = []', '    for n in nums:', '        if n % 2 == 0:', '            out.append(n * n)', '    return out') } },
+  learned: ['Lists keep values in order, starting at index 0.', 'Loop over a list with for ... of / for ... in.', 'Filter by building a new list and adding what passes.', 'A running best or total is updated as you loop.'] },
+
+{ id: 'strings', tier: 2, title: 'Strings', blurb: 'Slice, search and rebuild text',
+  lesson: [
+    { title: 'Text is a sequence', body: 'A string is like a list of characters. It has a length and positions starting at 0.', ex: { js: E('let word = "zorp";', 'console.log(word.length);', 'console.log(word[0]);', 'console.log(word[3]);'), py: E('word = "zorp"', 'print(len(word))', 'print(word[0])', 'print(word[3])') } },
+    { title: 'Change the case', body: 'Strings have built-in helpers. Upper and lower case are the ones you use most.', ex: { js: E('let s = "Hello";', 'console.log(s.toUpperCase());', 'console.log(s.toLowerCase());'), py: E('s = "Hello"', 'print(s.upper())', 'print(s.lower())') } },
+    { title: 'Loop over letters, check membership', body: 'You can loop over a string letter by letter. Ask if a letter is inside another piece of text.', ex: { js: E('let n = 0;', 'for (const ch of "banana") {', '  if (ch === "a") n++;', '}', 'console.log(n);', 'console.log("aeiou".includes("e"));'), py: E('n = 0', 'for ch in "banana":', '    if ch == "a":', '        n += 1', 'print(n)', 'print("e" in "aeiou")') } },
+    { title: 'Flip and clean text', body: 'JS flips text by splitting into a list, reversing, and joining. Python slices with a step of -1. You can also remove spaces by replacing them with nothing.', ex: { js: E('let s = "a b c";', 'console.log(s.split("").reverse().join(""));', 'console.log(s.replaceAll(" ", ""));'), py: E('s = "a b c"', 'print(s[::-1])', 'print(s.replace(" ", ""))') } },
+  ],
+  guided: [
+    { title: 'Shout it', text: 'Finish <code>shout(text)</code>: return the text in capitals with an exclamation mark on the end.', fn: { js: 'shout', py: 'shout' }, add: { js: E('function shout(text) {', '  return ____;', '}'), py: E('def shout(text):', '    return ____') }, checks: [{ a: ['hello'], e: 'HELLO!' }, { a: ['Zorp'], e: 'ZORP!' }], hints: ['Upper-case it, then glue "!" on with +.'] },
+    { title: 'Count the vowels', text: 'Finish <code>countVowels(text)</code>. Fill in the question: is this letter one of a, e, i, o, u?', fn: { js: 'countVowels', py: 'count_vowels' }, add: { js: E('function countVowels(text) {', '  let count = 0;', '  for (const ch of text.toLowerCase()) {', '    if (____) {', '      count++;', '    }', '  }', '  return count;', '}'), py: E('def count_vowels(text):', '    count = 0', '    for ch in text.lower():', '        if ____:', '            count += 1', '    return count') }, checks: [{ a: ['Hello'], e: 2 }, { a: ['sky'], e: 0 }, { a: ['AEIOU'], e: 5 }], hints: ['Check if the letter is inside the text "aeiou".'] },
+    { title: 'Reverse it', text: 'Finish <code>reverse(text)</code>: return the text backwards.', fn: { js: 'reverse', py: 'reverse' }, add: { js: E('function reverse(text) {', '  return ____;', '}'), py: E('def reverse(text):', '    return ____') }, checks: [{ a: ['zorp'], e: 'proz' }, { a: ['a'], e: 'a' }, { a: [''], e: '' }], hints: ['See the last lesson screen.'] },
+  ],
+  solo: { text: 'Write <code>isPalindrome(text)</code>: true if the text reads the same backwards, <b>ignoring upper/lower case and spaces</b>. <code>"Never odd or even"</code> is true.', fn: { js: 'isPalindrome', py: 'is_palindrome' },
+    start: { js: '// write isPalindrome(text)\n', py: '# write is_palindrome(text)\n' },
+    gen() { const P = ['level', 'Racecar', 'No lemon no melon', 'A man a plan a canal Panama', 'Was it a car or a cat I saw', 'Never odd or even', 'noon', 'Madam', 'Step on no pets'], N = ['python', 'zorp coder', 'hello world', 'Palindrome', 'almost a', 'banana split', 'Not a palindrome']; return shuf([...shuf(P).slice(0, 3), ...shuf(N).slice(0, 3)]).map(x => [x]); },
+    solve: t => { const s = t.toLowerCase().replaceAll(' ', ''); return s === s.split('').reverse().join(''); },
+    hints: ['Clean first: lower-case it and remove the spaces.', 'Then compare the cleaned text with its reverse.'],
+    ref: { js: E('function isPalindrome(text) {', '  const s = text.toLowerCase().replaceAll(" ", "");', '  return s === s.split("").reverse().join("");', '}'), py: E('def is_palindrome(text):', '    s = text.lower().replace(" ", "")', '    return s == s[::-1]') } },
+  learned: ['Strings have a length, indexes and helper methods.', 'Loop over letters and test each one.', 'Clean input first (case, spaces), then compare.', 'Reversing text is the key to palindromes.'] },
+
+{ id: 'dicts', tier: 2, title: 'Objects and dicts', blurb: 'Pair keys with values and count things',
+  lesson: [
+    { title: 'Keys and values', body: 'An <b>object</b> (Python: <b>dict</b>) stores pairs: a key and its value. Look a value up by its key.', ex: { js: E('let user = { name: "Ada", age: 36 };', 'console.log(user.name);', 'console.log(user["age"]);'), py: E('user = {"name": "Ada", "age": 36}', 'print(user["name"])', 'print(user["age"])') } },
+    { title: 'Add and change', body: 'Assigning to a key creates it or replaces it.', ex: { js: E('let score = {};', 'score["ana"] = 10;', 'score["ana"] = score["ana"] + 5;', 'console.log(score);'), py: E('score = {}', 'score["ana"] = 10', 'score["ana"] = score["ana"] + 5', 'print(score)') } },
+    { title: 'Missing keys', body: 'Reading a key that is not there gives <code>undefined</code> in JS (and an error in Python). Give it a default: <code>|| 0</code> in JS, <code>.get(key, 0)</code> in Python.', ex: { js: E('let score = { ana: 10 };', 'console.log(score["bo"]);', 'console.log(score["bo"] || 0);'), py: E('score = {"ana": 10}', 'print(score.get("bo"))', 'print(score.get("bo", 0))') } },
+    { title: 'The counting pattern', body: 'Loop and add 1 to a key each time you see it. This is how you count anything: letters, words, votes.', ex: { js: E('let counts = {};', 'for (const ch of "hello") {', '  counts[ch] = (counts[ch] || 0) + 1;', '}', 'console.log(counts);'), py: E('counts = {}', 'for ch in "hello":', '    counts[ch] = counts.get(ch, 0) + 1', 'print(counts)') } },
+  ],
+  guided: [
+    { title: 'Make a record', text: 'Finish <code>makeUser(name, age)</code>: return an object/dict with the keys <code>name</code> and <code>age</code>.', fn: { js: 'makeUser', py: 'make_user' }, add: { js: E('function makeUser(name, age) {', '  return ____;', '}'), py: E('def make_user(name, age):', '    return ____') }, checks: [{ a: ['Ada', 36], e: { name: 'Ada', age: 36 } }, { a: ['Bo', 9], e: { name: 'Bo', age: 9 } }], hints: ['Keys are the words name and age, values are the parameters.'] },
+    { title: 'Safe lookup', text: 'Finish <code>getScore(scores, who)</code>: return that person\'s score, or 0 if they are not in there.', fn: { js: 'getScore', py: 'get_score' }, add: { js: E('function getScore(scores, who) {', '  return ____;', '}'), py: E('def get_score(scores, who):', '    return ____') }, checks: [{ a: [{ ana: 5 }, 'ana'], e: 5 }, { a: [{ ana: 5 }, 'bo'], e: 0 }, { a: [{}, 'x'], e: 0 }], hints: ['Look at the "Missing keys" screen.'] },
+    { title: 'Count letters', text: 'Finish <code>countLetters(word)</code>: return how many times each letter appears. Fill in the line that adds 1.', fn: { js: 'countLetters', py: 'count_letters' }, add: { js: E('function countLetters(word) {', '  const counts = {};', '  for (const ch of word) {', '    ____', '  }', '  return counts;', '}'), py: E('def count_letters(word):', '    counts = {}', '    for ch in word:', '        ____', '    return counts') }, checks: [{ a: ['aab'], e: { a: 2, b: 1 } }, { a: ['zorp'], e: { z: 1, o: 1, r: 1, p: 1 } }], hints: ['Same line as the counting pattern in the lesson.'] },
+  ],
+  solo: { text: 'Write <code>wordCount(text)</code>: split the text on spaces and return how many times each word appears. <b>Ignore capital letters</b> (<code>"Code code"</code> counts as <code>code: 2</code>).', fn: { js: 'wordCount', py: 'word_count' },
+    start: { js: '// write wordCount(text)\n', py: '# write word_count(text)\n' },
+    gen() { const V = ['zorp', 'code', 'loop', 'bug', 'byte', 'array', 'python', 'node']; return Array.from({ length: 5 }, () => [Array.from({ length: ri(5, 9) }, () => { const w = pick(V.slice(0, ri(3, 6))); return Math.random() < .3 ? w[0].toUpperCase() + w.slice(1) : w; }).join(' ')]); },
+    solve: t => { const o = {}; for (const w of t.toLowerCase().split(' ')) o[w] = (o[w] || 0) + 1; return o; },
+    hints: ['Lower-case the text first, then split on a space.', 'Use the counting pattern for each word.'],
+    ref: { js: E('function wordCount(text) {', '  const counts = {};', '  for (const w of text.toLowerCase().split(" ")) {', '    counts[w] = (counts[w] || 0) + 1;', '  }', '  return counts;', '}'), py: E('def word_count(text):', '    counts = {}', '    for w in text.lower().split(" "):', '        counts[w] = counts.get(w, 0) + 1', '    return counts') } },
+  learned: ['Objects/dicts pair keys with values.', 'Assign to a key to add or change it.', 'Use a default for keys that may be missing.', 'The counting pattern solves a huge range of problems.'] },
+
+{ id: 'transform', tier: 3, title: 'Transform data', blurb: 'map, filter and reduce, the clean way',
+  lesson: [
+    { title: 'Functions are values', body: 'You can pass a function to another function. JS arrays have <b>map</b>, <b>filter</b> and <b>reduce</b>. Python uses <b>list comprehensions</b> and <b>sum</b>.', ex: { js: E('let nums = [1, 2, 3];', 'let doubled = nums.map(n => n * 2);', 'console.log(doubled);'), py: E('nums = [1, 2, 3]', 'doubled = [n * 2 for n in nums]', 'print(doubled)') } },
+    { title: 'Filter', body: 'Keep only the items that pass a test.', ex: { js: E('let nums = [1, 2, 3, 4, 5];', 'console.log(nums.filter(n => n > 2));'), py: E('nums = [1, 2, 3, 4, 5]', 'print([n for n in nums if n > 2])') } },
+    { title: 'Reduce to one value', body: '<b>reduce</b> folds a list into one value: start from a first value, then combine with every item. Python has <code>sum</code> for the common case.', ex: { js: E('let nums = [1, 2, 3, 4];', 'console.log(nums.reduce((a, b) => a + b, 0));'), py: E('nums = [1, 2, 3, 4]', 'print(sum(nums))') } },
+    { title: 'Chain them', body: 'Combine steps: filter, then map. Lists of objects work the same way, pull out one field at a time.', ex: { js: E('let people = [{n: "Ada", a: 36}, {n: "Bo", a: 9}];', 'console.log(people.filter(p => p.a > 18).map(p => p.n));'), py: E('people = [{"n": "Ada", "a": 36}, {"n": "Bo", "a": 9}]', 'print([p["n"] for p in people if p["a"] > 18])') } },
+  ],
+  guided: [
+    { title: 'Double everything', text: 'Finish <code>doubleAll(nums)</code>: return a list where every number is doubled.', fn: { js: 'doubleAll', py: 'double_all' }, add: { js: E('function doubleAll(nums) {', '  return ____;', '}'), py: E('def double_all(nums):', '    return ____') }, checks: [{ a: [[1, 2, 3]], e: [2, 4, 6] }, { a: [[]], e: [] }], hints: ['map in JS, a list comprehension in Python.'] },
+    { title: 'Keep the long words', text: 'Finish <code>keepLong(words)</code>: only words with 5 or more letters.', fn: { js: 'keepLong', py: 'keep_long' }, add: { js: E('function keepLong(words) {', '  return ____;', '}'), py: E('def keep_long(words):', '    return ____') }, checks: [{ a: [['zorp', 'python', 'array']], e: ['python', 'array'] }, { a: [['a', 'bc']], e: [] }], hints: ['filter in JS, a comprehension with if in Python.'] },
+    { title: 'Add the prices', text: 'Finish <code>totalPrice(items)</code>: the sum of all the numbers in the list.', fn: { js: 'totalPrice', py: 'total_price' }, add: { js: E('function totalPrice(items) {', '  return ____;', '}'), py: E('def total_price(items):', '    return ____') }, checks: [{ a: [[5, 10, 20]], e: 35 }, { a: [[]], e: 0 }], hints: ['reduce with a starting value of 0, or Python sum.'] },
+  ],
+  solo: { text: 'Write <code>topScorers(players, minScore)</code>. <code>players</code> is a list of objects with <code>name</code> and <code>score</code>. Return the <b>names</b> of players whose score is at least <code>minScore</code>, sorted alphabetically.', fn: { js: 'topScorers', py: 'top_scorers' },
+    start: { js: '// write topScorers(players, minScore)\n', py: '# write top_scorers(players, min_score)\n' },
+    gen() { return Array.from({ length: 5 }, () => { const names = shuf(['Ada', 'Bo', 'Cy', 'Di', 'Eve', 'Flo', 'Gus', 'Hal']).slice(0, ri(4, 7)); const players = names.map(n => ({ name: n, score: ri(10, 99) })); const m = ri(35, 70); if (!players.some(p => p.score >= m)) players[0].score = m + 5; return [players, m]; }); },
+    solve: (p, m) => p.filter(x => x.score >= m).map(x => x.name).sort(),
+    hints: ['Filter by score, then keep just the name.', 'Sort the names at the end: .sort() in JS, sorted(...) in Python.'],
+    ref: { js: E('function topScorers(players, minScore) {', '  return players.filter(p => p.score >= minScore).map(p => p.name).sort();', '}'), py: E('def top_scorers(players, min_score):', '    return sorted([p["name"] for p in players if p["score"] >= min_score])') } },
+  learned: ['map changes every item, filter keeps some, reduce folds into one.', 'Python comprehensions do the same job.', 'Chain steps to build small data pipelines.', 'Pulling a field out of each object is a map.'] },
+
+{ id: 'recursion', tier: 3, title: 'Recursion', blurb: 'Functions that call themselves',
+  lesson: [
+    { title: 'A function can call itself', body: 'Some problems contain a smaller copy of themselves. A function can solve those by calling itself on the smaller part.', ex: { js: E('function countDown(n) {', '  if (n === 0) return;', '  console.log(n);', '  countDown(n - 1);', '}', 'countDown(3);'), py: E('def count_down(n):', '    if n == 0:', '        return', '    print(n)', '    count_down(n - 1)', '', 'count_down(3)') } },
+    { title: 'The base case', body: 'Every recursive function needs a <b>base case</b>: a situation where it stops calling itself. Without it, the function never ends and crashes.', ex: { js: E('function factorial(n) {', '  if (n <= 1) return 1;', '  return n * factorial(n - 1);', '}', 'console.log(factorial(5));'), py: E('def factorial(n):', '    if n <= 1:', '        return 1', '    return n * factorial(n - 1)', '', 'print(factorial(5))') } },
+    { title: 'Trust the smaller call', body: 'Think: if I already had the answer for n - 1, how would I get the answer for n? Write exactly that step and trust the smaller call.', ex: { js: E('function sumTo(n) {', '  if (n === 0) return 0;', '  return n + sumTo(n - 1);', '}', 'console.log(sumTo(4));'), py: E('def sum_to(n):', '    if n == 0:', '        return 0', '    return n + sum_to(n - 1)', '', 'print(sum_to(4))') } },
+    { title: 'Two calls at once', body: 'Fibonacci numbers: each is the sum of the two before it. The function calls itself twice. It gets slow for big n, but is perfect to practise.', ex: { js: E('function fib(n) {', '  if (n < 2) return n;', '  return fib(n - 1) + fib(n - 2);', '}', 'console.log(fib(10));'), py: E('def fib(n):', '    if n < 2:', '        return n', '    return fib(n - 1) + fib(n - 2)', '', 'print(fib(10))') } },
+  ],
+  guided: [
+    { title: 'Factorial', text: 'Finish the recursive step of <code>factorial(n)</code>: n times the factorial of n - 1.', fn: { js: 'factorial', py: 'factorial' }, add: { js: E('function factorial(n) {', '  if (n <= 1) return 1;', '  return ____;', '}'), py: E('def factorial(n):', '    if n <= 1:', '        return 1', '    return ____') }, checks: [{ a: [5], e: 120 }, { a: [1], e: 1 }, { a: [6], e: 720 }], hints: ['Call factorial inside itself with n - 1.'] },
+    { title: 'Sum the digits', text: 'Finish <code>sumDigits(n)</code>: the last digit is <code>n % 10</code>, the rest is the whole-number division of n by 10.', fn: { js: 'sumDigits', py: 'sum_digits' }, add: { js: E('function sumDigits(n) {', '  if (n < 10) return n;', '  return ____;', '}'), py: E('def sum_digits(n):', '    if n < 10:', '        return n', '    return ____') }, checks: [{ a: [123], e: 6 }, { a: [7], e: 7 }, { a: [9999], e: 36 }], hints: ['last digit + sumDigits(the rest).', 'JS needs Math.floor(n / 10), Python uses n // 10.'] },
+    { title: 'Power', text: 'Finish the base case of <code>power(base, exp)</code>: anything to the power 0 is...?', fn: { js: 'power', py: 'power' }, add: { js: E('function power(base, exp) {', '  if (exp === 0) return ____;', '  return base * power(base, exp - 1);', '}'), py: E('def power(base, exp):', '    if exp == 0:', '        return ____', '    return base * power(base, exp - 1)') }, checks: [{ a: [2, 10], e: 1024 }, { a: [5, 0], e: 1 }, { a: [3, 3], e: 27 }], hints: ['It is the number that does not change a product.'] },
+  ],
+  solo: { text: 'Write <code>fib(n)</code> using recursion: <code>fib(0)</code> is 0, <code>fib(1)</code> is 1, and every other value is the sum of the two before it.', fn: { js: 'fib', py: 'fib' },
+    start: { js: '// write fib(n)\n', py: '# write fib(n)\n' },
+    gen() { return uniq([0, 1, ri(2, 8), ri(9, 14), ri(15, 19)], x => x).map(x => [x]); },
+    solve: n => { let a = 0, b = 1; for (let i = 0; i < n; i++) [a, b] = [b, a + b]; return a; },
+    hints: ['Base cases first: if n < 2, the answer is n.', 'Otherwise return fib(n - 1) + fib(n - 2).'],
+    ref: { js: E('function fib(n) {', '  if (n < 2) return n;', '  return fib(n - 1) + fib(n - 2);', '}'), py: E('def fib(n):', '    if n < 2:', '        return n', '    return fib(n - 1) + fib(n - 2)') } },
+  learned: ['A recursive function calls itself on a smaller problem.', 'Always write the base case first.', 'Trust the smaller call to be correct.', 'Some problems (like Fibonacci) call themselves twice.'] },
+
+{ id: 'search', tier: 3, title: 'Searching', blurb: 'Find things fast with binary search',
+  lesson: [
+    { title: 'Linear search', body: 'The simplest search: look at every item until you find the target, then return its index. If you reach the end, return -1.', ex: { js: E('function find(items, target) {', '  for (let i = 0; i < items.length; i++) {', '    if (items[i] === target) return i;', '  }', '  return -1;', '}', 'console.log(find([5, 8, 2], 8));'), py: E('def find(items, target):', '    for i in range(len(items)):', '        if items[i] == target:', '            return i', '    return -1', '', 'print(find([5, 8, 2], 8))') } },
+    { title: 'Sorted lists change everything', body: 'If a list is <b>sorted</b>, you can do much better. Look at the middle item. If the target is bigger, ignore the whole left half. Smaller? Ignore the right half. Repeat.', ex: { js: E('let nums = [1, 3, 5, 7, 9, 11];', 'let low = 0, high = nums.length - 1;', 'let mid = Math.floor((low + high) / 2);', 'console.log(mid, nums[mid]);'), py: E('nums = [1, 3, 5, 7, 9, 11]', 'low, high = 0, len(nums) - 1', 'mid = (low + high) // 2', 'print(mid, nums[mid])') } },
+    { title: 'Binary search', body: 'Keep two pointers, <b>low</b> and <b>high</b>. Check the middle, then move one pointer past it. Stop when low passes high: the target is not there.', ex: { js: E('function bs(nums, t) {', '  let low = 0, high = nums.length - 1;', '  while (low <= high) {', '    const mid = Math.floor((low + high) / 2);', '    if (nums[mid] === t) return mid;', '    if (nums[mid] < t) low = mid + 1;', '    else high = mid - 1;', '  }', '  return -1;', '}', 'console.log(bs([1, 3, 5, 7], 5));'), py: E('def bs(nums, t):', '    low, high = 0, len(nums) - 1', '    while low <= high:', '        mid = (low + high) // 2', '        if nums[mid] == t:', '            return mid', '        if nums[mid] < t:', '            low = mid + 1', '        else:', '            high = mid - 1', '    return -1', '', 'print(bs([1, 3, 5, 7], 5))') } },
+    { title: 'Why it matters', body: 'Searching a million sorted items takes about <b>20</b> steps with binary search instead of up to a million with linear search. Halving is powerful.', ex: { js: E('let steps = 0, n = 1000000;', 'while (n > 1) { n = Math.floor(n / 2); steps++; }', 'console.log(steps);'), py: E('steps, n = 0, 1000000', 'while n > 1:', '    n //= 2', '    steps += 1', 'print(steps)') } },
+  ],
+  guided: [
+    { title: 'Linear search', text: 'Finish <code>linearSearch(items, target)</code>: return the index where the target is, or -1.', fn: { js: 'linearSearch', py: 'linear_search' }, add: { js: E('function linearSearch(items, target) {', '  for (let i = 0; i < items.length; i++) {', '    if (items[i] === target) {', '      ____', '    }', '  }', '  return -1;', '}'), py: E('def linear_search(items, target):', '    for i in range(len(items)):', '        if items[i] == target:', '            ____', '    return -1') }, checks: [{ a: [[5, 8, 2], 8], e: 1 }, { a: [[5, 8, 2], 9], e: -1 }, { a: [[4], 4], e: 0 }], hints: ['Return the index i right away.'] },
+    { title: 'Find the middle', text: 'Finish <code>middle(low, high)</code>: the middle index, rounded down.', fn: { js: 'middle', py: 'middle' }, add: { js: E('function middle(low, high) {', '  return ____;', '}'), py: E('def middle(low, high):', '    return ____') }, checks: [{ a: [0, 9], e: 4 }, { a: [2, 3], e: 2 }, { a: [5, 5], e: 5 }], hints: ['Add them, halve, round down: Math.floor in JS, // in Python.'] },
+    { title: 'Move the pointer', text: 'Finish <code>binarySearch</code>: when the middle item is too small, the target must be on the right. Move <code>low</code> past the middle.', fn: { js: 'binarySearch', py: 'binary_search' }, add: { js: E('function binarySearch(nums, t) {', '  let low = 0, high = nums.length - 1;', '  while (low <= high) {', '    const mid = Math.floor((low + high) / 2);', '    if (nums[mid] === t) return mid;', '    if (nums[mid] < t) {', '      ____', '    } else {', '      high = mid - 1;', '    }', '  }', '  return -1;', '}'), py: E('def binary_search(nums, t):', '    low, high = 0, len(nums) - 1', '    while low <= high:', '        mid = (low + high) // 2', '        if nums[mid] == t:', '            return mid', '        if nums[mid] < t:', '            ____', '        else:', '            high = mid - 1', '    return -1') }, checks: [{ a: [[1, 3, 5, 7, 9], 7], e: 3 }, { a: [[1, 3, 5], 4], e: -1 }, { a: [[2], 2], e: 0 }, { a: [[1, 3, 5, 7, 9], 9], e: 4 }], hints: ['low becomes mid + 1.'] },
+  ],
+  solo: { text: 'Write your own <code>binarySearch(nums, target)</code> for a <b>sorted</b> list. Return the index of the target, or -1 if it is not there.', fn: { js: 'binarySearch', py: 'binary_search' },
+    start: { js: '// write binarySearch(nums, target)\n', py: '# write binary_search(nums, target)\n' },
+    gen() { return Array.from({ length: 5 }, (_, k) => { const nums = uniq(Array.from({ length: ri(7, 14) }, () => ri(1, 60)), x => x).sort((a, b) => a - b); const t = [nums[0], nums[nums.length - 1], pick(nums), 0, 61 + ri(0, 5)][k]; return [nums, t]; }); },
+    solve: (n, t) => n.indexOf(t),
+    hints: ['Keep low and high. Loop while low <= high.', 'Compute mid, compare, then move low or high past mid.'],
+    ref: { js: E('function binarySearch(nums, target) {', '  let low = 0, high = nums.length - 1;', '  while (low <= high) {', '    const mid = Math.floor((low + high) / 2);', '    if (nums[mid] === target) return mid;', '    if (nums[mid] < target) low = mid + 1;', '    else high = mid - 1;', '  }', '  return -1;', '}'), py: E('def binary_search(nums, target):', '    low, high = 0, len(nums) - 1', '    while low <= high:', '        mid = (low + high) // 2', '        if nums[mid] == target:', '            return mid', '        if nums[mid] < target:', '            low = mid + 1', '        else:', '            high = mid - 1', '    return -1') } },
+  learned: ['Linear search checks every item.', 'Sorted data lets you throw away half the list each step.', 'Binary search keeps low and high pointers around the middle.', 'Halving turns a million steps into about twenty.'] },
+
+{ id: 'boss', tier: 4, title: 'Boss: Bracket Breaker', blurb: 'Stacks, loops and logic in one fight',
+  lesson: [
+    { title: 'The boss', body: 'Compilers must check that every bracket <code>( [ {</code> has a matching closer in the right order. <code>"([])"</code> is fine, <code>"([)]"</code> is not. You will build the checker piece by piece, then alone.', ex: { js: E('let s = "([])";', 'console.log(s.length);'), py: E('s = "([])"', 'print(len(s))') } },
+    { title: 'The stack', body: 'A <b>stack</b> is a list where you only add and remove at the end: last in, first out. <b>push/pop</b> in JS, <b>append/pop</b> in Python.', ex: { js: E('let stack = [];', 'stack.push("a");', 'stack.push("b");', 'console.log(stack.pop());', 'console.log(stack);'), py: E('stack = []', 'stack.append("a")', 'stack.append("b")', 'print(stack.pop())', 'print(stack)') } },
+    { title: 'Match the pairs', body: 'Open brackets go on the stack. A closer must match the <b>most recent</b> opener, which is what <code>pop</code> returns. Keep the pairs in a dictionary.', ex: { js: E('const pairs = { "(": ")", "[": "]", "{": "}" };', 'console.log(pairs["["]);', 'console.log(pairs["("] === ")");'), py: E('pairs = {"(": ")", "[": "]", "{": "}"}', 'print(pairs["["])', 'print(pairs["("] == ")")') } },
+    { title: 'Two ways to fail', body: 'The string is <b>not</b> balanced if a closer arrives with nothing to match, or with the wrong opener, or if openers are left over at the end.', ex: { js: E('let stack = [];', 'console.log(stack.length === 0);', 'stack.push("(");', 'console.log(stack.length === 0);'), py: E('stack = []', 'print(len(stack) == 0)', 'stack.append("(")', 'print(len(stack) == 0)') } },
+  ],
+  guided: [
+    { title: 'Opener or not?', text: 'Finish <code>isOpen(ch)</code>: true if ch is one of ( [ {.', fn: { js: 'isOpen', py: 'is_open' }, add: { js: E('function isOpen(ch) {', '  return ____;', '}'), py: E('def is_open(ch):', '    return ____') }, checks: [{ a: ['('], e: true }, { a: [']'], e: false }, { a: ['{'], e: true }], hints: ['Is ch inside the text "([{"?'] },
+    { title: 'Do they match?', text: 'Finish <code>matches(open, close)</code>: true if close is the right closer for open.', fn: { js: 'matches', py: 'matches' }, add: { js: E('function matches(open, close) {', '  const pairs = { "(": ")", "[": "]", "{": "}" };', '  return ____;', '}'), py: E('def matches(open, close):', '    pairs = {"(": ")", "[": "]", "{": "}"}', '    return ____') }, checks: [{ a: ['(', ')'], e: true }, { a: ['(', ']'], e: false }, { a: ['{', '}'], e: true }], hints: ['Look up open in pairs and compare with close.'] },
+    { title: 'Nothing left over', text: 'Finish <code>isBalanced(s)</code>: the loop is written. After it, what must be true about the stack?', fn: { js: 'isBalanced', py: 'is_balanced' }, add: { js: E('function isBalanced(s) {', '  const stack = [];', '  const pairs = { "(": ")", "[": "]", "{": "}" };', '  for (const ch of s) {', '    if ("([{".includes(ch)) {', '      stack.push(ch);', '    } else if (")]}".includes(ch)) {', '      if (stack.length === 0 || pairs[stack.pop()] !== ch) return false;', '    }', '  }', '  return ____;', '}'), py: E('def is_balanced(s):', '    stack = []', '    pairs = {"(": ")", "[": "]", "{": "}"}', '    for ch in s:', '        if ch in "([{":', '            stack.append(ch)', '        elif ch in ")]}":', '            if len(stack) == 0 or pairs[stack.pop()] != ch:', '                return False', '    return ____') }, checks: [{ a: ['([])'], e: true }, { a: ['([)]'], e: false }, { a: ['(('], e: false }, { a: [''], e: true }], hints: ['It must be empty.'] },
+  ],
+  solo: { text: '<b>Boss fight.</b> Write <code>isBalanced(s)</code> from scratch. <code>s</code> contains only brackets <code>( ) [ ] { }</code>. Return true when every opener is closed by the right closer in the right order. The empty string is balanced.', fn: { js: 'isBalanced', py: 'is_balanced' },
+    start: { js: '// write isBalanced(s)\n', py: '# write is_balanced(s)\n' },
+    gen() { const P = ['()', '[]', '{}']; const mk = d => { if (d === 0 || Math.random() < .25) return ''; const p = pick(P); return p[0] + mk(d - 1) + p[1] + (Math.random() < .5 ? mk(d - 1) : ''); }; const good = () => { let s = ''; while (s.length < 2) s = mk(3); return s; }; const bad = () => { const s = good(); const k = ri(0, 3); if (k === 0) return s.slice(0, -1); if (k === 1) return s + pick([')', ']', '}']); if (k === 2) return pick([')', ']', '}']) + s; return s + '('; }; const out = [[''], [good()], [good()], [bad()], [bad()], [bad()]]; return shuf(out); },
+    solve: s => { const st = [], pr = { '(': ')', '[': ']', '{': '}' }; for (const c of s) { if (pr[c]) st.push(c); else if (st.length === 0 || pr[st.pop()] !== c) return false; } return st.length === 0; },
+    hints: ['Push openers, pop on closers, compare using a pairs dictionary.', 'Fail on: nothing to pop, wrong match, or a non-empty stack at the end.'],
+    ref: { js: E('function isBalanced(s) {', '  const stack = [];', '  const pairs = { "(": ")", "[": "]", "{": "}" };', '  for (const ch of s) {', '    if (pairs[ch]) {', '      stack.push(ch);', '    } else if (stack.length === 0 || pairs[stack.pop()] !== ch) {', '      return false;', '    }', '  }', '  return stack.length === 0;', '}'), py: E('def is_balanced(s):', '    stack = []', '    pairs = {"(": ")", "[": "]", "{": "}"}', '    for ch in s:', '        if ch in pairs:', '            stack.append(ch)', '        elif len(stack) == 0 or pairs[stack.pop()] != ch:', '            return False', '    return len(stack) == 0') } },
+  learned: ['A stack is last in, first out.', 'Matching brackets is a stack problem.', 'Check every way an answer can fail, including leftovers.', 'You can now build real parsers. Boss defeated.'] },
+];
+const BLOCK_IDS = BLOCKS.map(b => b.id);
+
+// ---- helpers shared by the app and tests ----
+function lit(v, lang) {
+  if (lang === 'py') { if (v === true) return 'True'; if (v === false) return 'False'; if (v === null) return 'None'; if (Array.isArray(v)) return '[' + v.map(x => lit(x, lang)).join(', ') + ']'; if (v && typeof v === 'object') return '{' + Object.entries(v).map(([k, x]) => JSON.stringify(k) + ': ' + lit(x, lang)).join(', ') + '}'; }
+  return JSON.stringify(v);
+}
+function callExpr(fn, args, lang) { return fn[lang] + '(' + args.map(a => lit(a, lang)).join(', ') + ')'; }
+function stepChecks(step, lang) { return step.checks.map(c => c.v ? { expr: c.v, expect: c.e } : { expr: callExpr(step.fn, c.a, lang), expect: c.e }); }
+function soloChecks(block, lang) { return block.solo.gen().map(a => ({ expr: callExpr(block.solo.fn, a, lang), expect: block.solo.solve(...a) })); }
+function canon(v) { if (Array.isArray(v)) return v.map(canon); if (v && typeof v === 'object') { const o = {}; Object.keys(v).sort().forEach(k => o[k] = canon(v[k])); return o; } return v; }
+const same = (a, b) => JSON.stringify(canon(a)) === JSON.stringify(canon(b));
 
 // Plain-language error explanations.
 function friendlyError(lang, err) {
   if (!err) return '';
   let m;
   if (lang === 'js') {
-    if ((m = /ReferenceError: (\w+) is not defined/.exec(err))) return m[1] === '____' ? 'You still have a blank (____). Replace it with a real value.' : 'The name "' + m[1] + '" is used but was never created. Check the spelling, or create it with let.';
-    if (/SyntaxError/.test(err)) return 'The code is not written correctly (' + err.replace('SyntaxError: ', '') + '). Check brackets, quotes and commas.';
+    if ((m = /ReferenceError: (\w+) is not defined/.exec(err))) return m[1] === '____' ? 'You still have a blank (____). Replace it with a real value.' : 'The name "' + m[1] + '" is used but was never created. Check the spelling, or create it with let or const.';
+    if (/SyntaxError/.test(err)) return 'The code is not written correctly (' + err.replace('SyntaxError: ', '') + '). Check brackets, quotes and commas, and replace any blank (____).';
     if (/TypeError/.test(err)) return 'You used a value in a way it does not support (' + err.replace('TypeError: ', '') + ').';
+    if (/RangeError/.test(err)) return 'Something ran too deep or too long. In recursion, check your base case.';
   } else {
     if ((m = /NameError: name '(\w+)' is not defined/.exec(err))) return m[1] === '____' ? 'You still have a blank (____). Replace it with a real value.' : 'The name "' + m[1] + '" is used but was never created. Check the spelling.';
-    if (/IndentationError/.test(err)) return 'Python cares about spaces at the start of a line. Lines inside a function must be indented by 4 spaces.';
-    if (/SyntaxError/.test(err)) return 'The code is not written correctly. Check colons, brackets and quotes. The blank (____) must be replaced too.';
-    if (/TypeError/.test(err)) return 'You mixed types that do not go together, for example text + number. Try an f-string.';
+    if (/IndentationError/.test(err)) return 'Python cares about spaces at the start of a line. Lines inside a function, loop or if must be indented by 4 spaces.';
+    if (/SyntaxError/.test(err)) return 'The code is not written correctly. Check colons, brackets and quotes, and replace any blank (____).';
+    if (/TypeError/.test(err)) return 'You mixed types that do not go together, for example text + number. Try an f-string or str().';
+    if (/RecursionError/.test(err)) return 'The function called itself too many times. Check your base case.';
   }
   return '';
 }

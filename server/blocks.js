@@ -1,7 +1,16 @@
 // Known blocks and their XP. XP is computed on the server from completed steps only.
 module.exports = {
   LANGS: ['js', 'py'],
-  BLOCKS: { vars: { lesson: 10, guided: 20, solo: 50 } },
+  IDS: ['vars', 'decide', 'loops', 'lists', 'strings', 'dicts', 'transform', 'recursion', 'search', 'boss'],
+  BLOCKS: Object.fromEntries(['vars', 'decide', 'loops', 'lists', 'strings', 'dicts', 'transform', 'recursion', 'search', 'boss'].map(i => [i, { lesson: 10, guided: 25, solo: 60 }])),
+  diff(a, b) { const out = []; const A = module.exports.clean(a), Bn = module.exports.clean(b); for (const l of Object.keys(Bn)) for (const bl of Object.keys(Bn[l])) for (const st of Object.keys(Bn[l][bl])) if (!(A[l] && A[l][bl] && A[l][bl][st])) out.push({ l, b: bl, s: st }); return out; },
+  streak(act) {
+    const days = new Set((act || []).map(a => new Date(a.t).toISOString().slice(0, 10)));
+    let n = 0; const d = new Date();
+    if (!days.has(d.toISOString().slice(0, 10))) d.setUTCDate(d.getUTCDate() - 1);
+    while (days.has(d.toISOString().slice(0, 10))) { n++; d.setUTCDate(d.getUTCDate() - 1); }
+    return n;
+  },
   xpFor(done, lang) {
     let xp = 0;
     const l = (done && done[lang]) || {};

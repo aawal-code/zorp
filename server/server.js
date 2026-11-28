@@ -21,7 +21,7 @@ function limited(ip) {
   a.push(now); hits.set(ip, a); return a.length > 20;
 }
 function send(res, code, obj) {
-  res.writeHead(code, { 'content-type': 'application/json', 'access-control-allow-origin': ORIGIN, 'access-control-allow-headers': 'content-type,authorization', 'access-control-allow-methods': 'GET,POST,PUT,OPTIONS' });
+  res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'access-control-allow-origin': ORIGIN, 'access-control-allow-headers': 'content-type,authorization', 'access-control-allow-methods': 'GET,POST,PUT,OPTIONS' });
   res.end(JSON.stringify(obj));
 }
 const body = req => new Promise((ok, no) => { let d = ''; req.on('data', c => { d += c; if (d.length > 50000) { req.destroy(); no(); } }); req.on('end', () => { try { ok(JSON.parse(d || '{}')); } catch { ok({}); } }); });
@@ -65,11 +65,22 @@ async function api(req, res, url) {
     const cur = (await store.getProgress(uid)) || { done: {}, prefs: {} };
     if (req.method === 'PUT') {
       const inc = await body(req);
-      const next = { done: B.merge(cur.done, inc.done), prefs: typeof inc.prefs === 'object' && inc.prefs ? { lang: String(inc.prefs.lang || '').slice(0, 8) } : cur.prefs };
+      const merged = B.merge(cur.done, inc.done), fresh = B.diff(cur.done, merged), now = Date.now();
+      const act = (cur.act || []).concat(fresh.map(f => ({ ...f, t: now }))).slice(-60);
+      const next = { done: merged, act, prefs: typeof inc.prefs === 'object' && inc.prefs ? { lang: String(inc.prefs.lang || '').slice(0, 8) } : cur.prefs };
       await store.saveProgress(uid, next);
-      return send(res, 200, next);
+      return send(res, 200, { ...next, act: undefined });
     }
     return send(res, 200, cur);
+  }
+  if (r === '/api/dashboard') {
+    const cur = (await store.getProgress(uid)) || { done: {}, prefs: {} };
+    const done = B.clean(cur.done);
+    const all = (await store.allProgress()).map(p => ({ u: p.username, xp: B.LANGS.reduce((s, l) => s + B.xpFor(B.clean((p.data || {}).done), l), 0) })).filter(x => x.xp > 0).sort((a, b) => b.xp - a.xp);
+    const xp = {}; B.LANGS.forEach(l => xp[l] = B.xpFor(done, l));
+    const total = B.LANGS.reduce((s, l) => s + xp[l], 0);
+    const pos = all.findIndex(x => x.u === user.username);
+    return send(res, 200, { username: user.username, xp, total, position: pos < 0 ? null : pos + 1, players: all.length, streak: B.streak(cur.act), recent: (cur.act || []).slice(-8).reverse(), done, prefs: cur.prefs || {} });
   }
   send(res, 404, { error: 'Not found.' });
 }

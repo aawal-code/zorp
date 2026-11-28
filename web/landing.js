@@ -40,7 +40,7 @@ function landingView() {
 <p class="dim rv">First load can take up to a minute while the free server wakes up.</p></section>
 <footer class="lfoot">Made by <b>Aawal</b></footer></div>`;
 }
-async function enter(mode) { await waitServer(); authMode = mode; go('auth'); scrollTo(0, 0); }
+async function enter(mode) { if (S.token) { location.hash = '#/dashboard'; return; } await waitServer(); authMode = mode; location.hash = '#/' + mode; }
 let _l3d = null, _io = null, _rain = null;
 function mountLanding() {
   const pill = document.getElementById('srvpill'); const upd = () => { if (!pill || !pill.isConnected) return; pill.className = 'srv ' + (Srv.ready ? 'on' : ''); pill.textContent = Srv.ready ? 'server ready' : 'server waking...'; if (!Srv.ready) setTimeout(upd, 800); }; upd(); Srv.p.then(upd);

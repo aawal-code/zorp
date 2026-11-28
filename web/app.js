@@ -14,127 +14,195 @@ async function waitServer() {
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const LANGS = { js: 'JavaScript', py: 'Python' };
-const XP = { lesson: 10, guided: 20, solo: 50 };
-const S = { token: localStorage.zorpToken || null, user: localStorage.zorpUser || null, lang: null, done: {}, view: 'landing', block: null, stage: 'lesson', idx: 0, hints: 0, solved: false, tests: null };
+const XP = { lesson: 10, guided: 25, solo: 60 };
+const STAGES = ['lesson', 'guided', 'solo'];
+const BLOCK_XP = XP.lesson + XP.guided + XP.solo;
+const RANKS = [['Rookie', 0], ['Coder', 100], ['Hacker', 300], ['Wizard', 600], ['Architect', 1000], ['Legend', 1500]];
+const S = { token: localStorage.zorpToken || null, user: localStorage.zorpUser || null, lang: null, done: {}, dash: null, view: 'landing', block: null, stage: 'lesson', idx: 0, hints: 0, solved: false, tests: null, code: null, out: null };
+const authed = new Promise(r => { S._authed = r; });
+var authMode = 'login';
 
-/* ---------- api + progress ---------- */
+/* ---------- api ---------- */
 async function api(path, opts = {}) {
   const wt = setTimeout(() => toast('Waking the server up. This can take up to a minute the first time.'), 4000);
   let r;
-  try { r = await fetch(API + path, { ...opts, headers: { 'content-type': 'application/json', ...(S.token ? { authorization: 'Bearer ' + S.token } : {}) } }); } finally { clearTimeout(wt); }
+  try { r = await fetch(API + path, { ...opts, headers: { 'content-type': 'application/json', ...(S.token ? { authorization: 'Bearer ' + S.token } : {}) } }); }
+  catch (e) { const er = new Error('Cannot reach the server. Check your connection.'); er.status = 0; throw er; }
+  finally { clearTimeout(wt); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { const e = new Error(j.error || 'Request failed'); e.status = r.status; throw e; }
   return j;
 }
 const key = () => 'zorpState_' + S.user;
-function mergeDone(a, b) {
-  const o = JSON.parse(JSON.stringify(a || {}));
-  for (const l in b || {}) for (const bl in b[l]) for (const s in b[l][bl]) { ((o[l] = o[l] || {})[bl] = o[l][bl] || {})[s] = true; }
-  return o;
-}
+function mergeDone(a, b) { const o = JSON.parse(JSON.stringify(a || {})); for (const l in b || {}) for (const bl in b[l]) for (const s in b[l][bl]) { ((o[l] = o[l] || {})[bl] = o[l][bl] || {})[s] = true; } return o; }
 function saveLocal() { localStorage[key()] = JSON.stringify({ done: S.done, lang: S.lang }); }
 async function sync() {
   try { const r = await api('/progress', { method: 'PUT', body: JSON.stringify({ done: S.done, prefs: { lang: S.lang } }) }); S.done = mergeDone(S.done, r.done); saveLocal(); }
-  catch (e) { if (e.status === 401) logout(); else toast('Offline: progress saved on this device, will sync next time.'); }
+  catch (e) { if (e.status === 401) return logout(true); toast('Offline: progress is saved on this device and will sync later.'); }
+}
+function logout(expired) {
+  delete localStorage.zorpToken; delete localStorage.zorpUser; S.token = S.user = null; S.dash = null; S.done = {};
+  if (expired === true) toast('Your session ended. Please log in again.');
+  location.hash = '#/'; route();
+}
+const isDone = (b, st, l = S.lang) => !!(S.done[l] && S.done[l][b] && S.done[l][b][st]);
+const blockDone = (b, l = S.lang) => STAGES.every(s => isDone(b, s, l));
+const xpOf = l => { let x = 0; const d = S.done[l] || {}; for (const b in d) for (const s in d[b]) x += XP[s] || 0; return x; };
+const totalXp = () => Object.keys(LANGS).reduce((a, l) => a + xpOf(l), 0);
+function rankOf(x) { let i = 0; RANKS.forEach((r, k) => { if (x >= r[1]) i = k; }); const nx = RANKS[i + 1]; return { name: RANKS[i][0], i, next: nx ? nx[0] : null, from: RANKS[i][1], to: nx ? nx[1] : null, pct: nx ? Math.round(100 * (x - RANKS[i][1]) / (nx[1] - RANKS[i][1])) : 100 }; }
+const unlocked = (i, l = S.lang) => i === 0 || blockDone(BLOCKS[i - 1].id, l);
+function nextStep(l) { for (let i = 0; i < BLOCKS.length; i++) { const b = BLOCKS[i]; if (!unlocked(i, l)) break; const st = STAGES.find(s => !isDone(b.id, s, l)); if (st) return { b, i, st }; } return null; }
+function markDone(b, st) { ((S.done[S.lang] = S.done[S.lang] || {})[b] = S.done[S.lang][b] || {})[st] = true; saveLocal(); sync(); }
+function toast(t, cls = '') { const d = document.createElement('div'); d.className = 'toast ' + cls; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.classList.add('gone'), 3000); setTimeout(() => d.remove(), 3500); }
+function xpPop(n) { const d = document.createElement('div'); d.className = 'xppop'; d.textContent = '+' + n + ' XP'; document.body.appendChild(d); setTimeout(() => d.remove(), 1500); }
+
+/* ---------- router ---------- */
+function go(v) { location.hash = { landing: '#/', auth: '#/' + authMode, map: '#/track/' + (S.lang || 'js'), board: '#/board', dash: '#/dashboard', pick: '#/dashboard' }[v] || '#/'; }
+const PROTECTED = /^\/(dashboard|track|learn|board)/;
+let routing = 0;
+async function route() {
+  const my = ++routing;
+  const path = (location.hash.slice(1) || '/').split('?')[0], p = path.split('/').filter(Boolean);
+  if (PROTECTED.test(path) && !S.token) { S.next = path; authMode = 'login'; location.replace('#/login'); return; }
+  if (PROTECTED.test(path)) { show('<div class="wrap"><div class="spin"></div></div>', 'loading'); await authed; if (my !== routing) return; if (!S.token) { location.replace('#/login'); return; } }
+  if ((p[0] === 'login' || p[0] === 'signup') && S.token) { location.replace('#/dashboard'); return; }
+  window.scrollTo(0, 0);
+  if (p[0] === 'login' || p[0] === 'signup') { authMode = p[0]; return show(authView(), 'auth', bindAuth); }
+  if (p[0] === 'dashboard') return dashView();
+  if (p[0] === 'track') { if (LANGS[p[1]]) { S.lang = p[1]; saveLocal(); Runner.warm(p[1]); } return show(mapView(), 'map'); }
+  if (p[0] === 'board') return show('<div class="wrap" id="board"><div class="spin"></div></div>', 'board', boardView);
+  if (p[0] === 'learn') {
+    if (LANGS[p[1]]) S.lang = p[1];
+    const i = BLOCKS.findIndex(b => b.id === p[2]);
+    if (i < 0 || !unlocked(i)) { location.replace('#/track/' + (S.lang || 'js')); return; }
+    if (S.block !== p[2] || S.view !== 'block') { S.block = p[2]; const b = BLOCKS[i]; S.stage = !isDone(b.id, 'lesson') ? 'lesson' : !isDone(b.id, 'guided') ? 'guided' : 'solo'; resetStage(); }
+    return show(blockView(), 'block', bindEditor);
+  }
+  show(landingView(), 'landing', mountLanding);
+}
+window.addEventListener('hashchange', route);
+function show(html, view, after) {
+  if (typeof unmountLanding === 'function') unmountLanding();
+  S.view = view; const app = $('#app');
+  app.className = 'v-' + view;
+  app.innerHTML = topbar() + `<main class="page">${html}</main>` + bottomNav();
+  if (after) after();
+}
+function topbar() {
+  if (S.view === 'landing') return '';
+  const l = S.lang || 'js', r = rankOf(totalXp());
+  const nav = S.user ? `<nav class="tnav"><a href="#/dashboard" class="${S.view === 'dash' ? 'on' : ''}">Dashboard</a><a href="#/track/${l}" class="${S.view === 'map' || S.view === 'block' ? 'on' : ''}">Learn</a><a href="#/board" class="${S.view === 'board' ? 'on' : ''}">Leaderboard</a></nav>` : '';
+  return `<header class="top"><a class="brand" href="${S.user ? '#/dashboard' : '#/'}"><img src="logo-lockup.svg" alt="zorp" style="height:38px"></a>${nav}<div class="sp"></div>` +
+    (S.user ? `<span class="chip rk r${r.i}"><b>${r.name}</b></span><span class="chip"><b>${totalXp()}</b> XP</span><span class="chip user">${esc(S.user)}</span><button class="ghost" onclick="logout()">Log out</button>` : `<a class="ghostl" href="#/">Back</a>`) + `</header>`;
+}
+function bottomNav() {
+  if (!S.user || S.view === 'landing' || S.view === 'auth') return '';
+  const l = S.lang || 'js', on = v => S.view === v ? 'on' : '';
+  return `<nav class="bnav"><a href="#/dashboard" class="${on('dash')}"><i>◈</i>Home</a><a href="#/track/${l}" class="${S.view === 'map' || S.view === 'block' ? 'on' : ''}"><i>▶</i>Learn</a><a href="#/board" class="${on('board')}"><i>★</i>Ranks</a><a href="#/" onclick="logout();return false"><i>⏻</i>Out</a></nav>`;
+}
+
+/* ---------- auth ---------- */
+function authView() {
+  const login = authMode === 'login';
+  return `<canvas id="rain" class="authrain"></canvas><div class="center authc"><div class="card glass"><img src="logo-tile.svg" class="alogo" alt=""><h1>${login ? 'Welcome back' : 'Create your account'}</h1>
+  <p class="dim">${login ? 'Log in to pick up where you stopped.' : 'Free forever. Your progress follows you to every device.'}</p>
+  <label>username</label><input id="u" autocomplete="username" maxlength="20" autocapitalize="off" spellcheck="false">
+  <label>password</label><input id="p" type="password" autocomplete="${login ? 'current-password' : 'new-password'}">
+  ${login ? '' : '<p class="dim sm">3-20 letters, numbers or _. Password at least 6 characters.</p>'}
+  <p class="err" id="aerr" role="alert"></p>
+  <button class="primary wide" id="abtn" onclick="submitAuth()">${login ? 'Log in' : 'Sign up and play'}</button>
+  <p class="swap">${login ? 'New here?' : 'Have an account?'} <a href="#/${login ? 'signup' : 'login'}">${login ? 'Create an account' : 'Log in'}</a></p></div></div>`;
+}
+function bindAuth() { $('#p').addEventListener('keydown', e => { if (e.key === 'Enter') submitAuth(); }); $('#u').addEventListener('keydown', e => { if (e.key === 'Enter') $('#p').focus(); }); startRain($('#rain')); $('#u').focus(); }
+async function submitAuth() {
+  const username = $('#u').value.trim(), password = $('#p').value;
+  if (!username || !password) { $('#aerr').textContent = 'Enter a username and a password.'; return; }
+  const b = $('#abtn'); b.disabled = true; b.textContent = 'One moment...'; $('#aerr').textContent = '';
+  try {
+    await waitServer();
+    const r = await api(authMode === 'login' ? '/login' : '/signup', { method: 'POST', body: JSON.stringify({ username, password }) });
+    S.token = r.token; S.user = r.username; localStorage.zorpToken = r.token; localStorage.zorpUser = r.username;
+    await loadAfterLogin();
+    const to = S.next && PROTECTED.test(S.next) ? S.next : '/dashboard'; S.next = null; location.hash = '#' + to; if ((location.hash.slice(1)) === to) route();
+  } catch (e) { $('#aerr').textContent = e.message; b.disabled = false; b.textContent = authMode === 'login' ? 'Log in' : 'Sign up and play'; $('#abtn').closest('.card').classList.remove('shake'); void $('#abtn').offsetWidth; $('#abtn').closest('.card').classList.add('shake'); }
 }
 async function loadAfterLogin() {
   const local = JSON.parse(localStorage[key()] || '{}');
   S.done = local.done || {}; S.lang = local.lang || null;
-  try {
-    const r = await api('/progress');
-    S.done = mergeDone(S.done, r.done);
-    if (!S.lang && r.prefs && LANGS[r.prefs.lang]) S.lang = r.prefs.lang;
-  } catch (e) { if (e.status === 401) return logout(); }
-  saveLocal();
-  S.view = S.lang ? 'map' : 'pick';
-  if (S.lang) { sync(); Runner.warm(S.lang === 'py' ? 'py' : 'js'); }
-  render();
-}
-function logout() { delete localStorage.zorpToken; delete localStorage.zorpUser; S.token = S.user = null; S.view = 'landing'; render(); }
-const isDone = (b, st) => !!(S.done[S.lang] && S.done[S.lang][b] && S.done[S.lang][b][st]);
-const totalXp = () => { let x = 0; const l = S.done[S.lang] || {}; for (const b in l) for (const s in l[b]) x += XP[s] || 0; return x; };
-function markDone(b, st) {
-  ((S.done[S.lang] = S.done[S.lang] || {})[b] = S.done[S.lang][b] || {})[st] = true;
+  const r = await api('/progress');
+  S.done = mergeDone(S.done, r.done);
+  if (!S.lang && r.prefs && LANGS[r.prefs.lang]) S.lang = r.prefs.lang;
   saveLocal(); sync();
 }
-function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 3500); }
-
-/* ---------- layout ---------- */
-function topbar() {
-  if (S.view === 'landing') return '';
-  return `<div class="top"><div class="brand" onclick="go(S.user?'map':'landing')"><img src="logo-lockup.svg" alt="zorp" style="height:42px"></div><div class="sp"></div>` +
-    (S.user ? `<select onchange="setLang(this.value)" aria-label="language">${Object.entries(LANGS).map(([k, v]) => `<option value="${k}" ${k === S.lang ? 'selected' : ''}>${v}</option>`).join('')}</select>
-    <span class="chip"><b>${totalXp()}</b> XP</span><button onclick="go('board')">Leaderboard</button><span class="chip">${esc(S.user)}</span><button onclick="logout()">Log out</button>` : '') + `</div>`;
-}
-function go(v) { S.view = v; render(); }
-function setLang(l) { S.lang = l; saveLocal(); sync(); Runner.warm(l); render(); }
-function render() {
-  const app = $('#app');
-  if (typeof unmountLanding === 'function') unmountLanding();
-  let h = '';
-  if (S.view === 'landing') h = landingView();
-  else if (S.view === 'auth') h = authView();
-  else if (S.view === 'pick') h = pickView();
-  else if (S.view === 'map') h = mapView();
-  else if (S.view === 'board') h = '<div class="wrap" id="board">Loading...</div>';
-  else if (S.view === 'block') h = blockView();
-  app.innerHTML = topbar() + h;
-  if (S.view === 'landing') mountLanding();
-  if (S.view === 'board') boardView();
-  if (S.view === 'block') bindEditor();
+function startRain(c) {
+  if (!c) return; const x = c.getContext('2d'); let W, H, drops; const chars = '01{}()=>;<>/+*$#zorp';
+  const rs = () => { W = c.width = innerWidth; H = c.height = innerHeight; drops = Array.from({ length: Math.ceil(W / 18) }, () => Math.random() * H / 18); }; rs();
+  let last = 0;
+  (function draw(t) { if (!c.isConnected) return; requestAnimationFrame(draw); if (t - last < 80 || document.hidden) return; last = t; x.fillStyle = 'rgba(7,8,10,.12)'; x.fillRect(0, 0, W, H); x.fillStyle = 'rgba(198,249,75,.28)'; x.font = '14px monospace'; drops.forEach((d, i) => { x.fillText(chars[Math.random() * chars.length | 0], i * 18, d * 18); if (d * 18 > H && Math.random() > .975) drops[i] = 0; drops[i]++; }); })(0);
 }
 
-/* ---------- auth + pick ---------- */
-var authMode = 'login';
-function authView() {
-  return `<div class="center"><div class="card"><h1>${authMode === 'login' ? 'Log in' : 'Create account'}</h1>
-  <p class="dim">Your progress follows you to every device.</p>
-  <label>username</label><input id="u" autocomplete="username" maxlength="20">
-  <label>password</label><input id="p" type="password" autocomplete="${authMode === 'login' ? 'current-password' : 'new-password'}" onkeydown="if(event.key==='Enter')submitAuth()">
-  <p class="err" id="aerr"></p>
-  <p><a href="#" onclick="go('landing');return false">&larr; Back</a></p><div class="row"><button class="primary" id="abtn" onclick="submitAuth()">${authMode === 'login' ? 'Log in' : 'Sign up'}</button>
-  <button onclick="authMode=authMode==='login'?'signup':'login';render()">${authMode === 'login' ? 'New here? Sign up' : 'Have an account? Log in'}</button></div></div></div>`;
+/* ---------- dashboard ---------- */
+async function dashView() {
+  show(`<div class="wrap dash"><div class="sk sk1"></div><div class="skrow"><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></div><div class="sk sk2"></div></div>`, 'dash');
+  let d;
+  try { d = await api('/dashboard'); }
+  catch (e) { if (e.status === 401) return logout(true); return show(`<div class="wrap"><div class="card errcard"><h2>Could not load your dashboard</h2><p class="dim">${esc(e.message)}</p><button class="primary" onclick="route()">Try again</button></div></div>`, 'dash'); }
+  S.dash = d; S.done = mergeDone(S.done, d.done); if (!S.lang && d.prefs && LANGS[d.prefs.lang]) S.lang = d.prefs.lang; saveLocal();
+  if (S.view !== 'dash') return;
+  const x = totalXp(), rk = rankOf(x), ns = nextStep(S.lang || 'js');
+  const nl = S.lang || 'js';
+  const tile = (n, l, c) => `<div class="stat" style="--c:${c}"><div class="sn" data-n="${n}">0</div><div class="l">${l}</div></div>`;
+  const tracks = Object.entries(LANGS).map(([l, nm]) => {
+    const tiers = [1, 2, 3, 4].map(t => { const bs = BLOCKS.filter(b => b.tier === t), dn = bs.filter(b => blockDone(b.id, l)).length; return `<div class="tr"><span>${TIERS[t].replace(/^Tier \d: /, '')}</span><div class="mini"><i style="width:${Math.round(100 * dn / bs.length)}%"></i></div><small>${dn}/${bs.length}</small></div>`; }).join('');
+    const dn = BLOCKS.filter(b => blockDone(b.id, l)).length;
+    return `<a class="card track" href="#/track/${l}"><div class="th"><h3>${nm}</h3><span class="chip"><b>${xpOf(l)}</b> XP</span></div><div class="ring" style="--p:${Math.round(100 * dn / BLOCKS.length)}"><b>${dn}</b>/${BLOCKS.length}</div>${tiers}<span class="go">${dn ? 'Continue' : 'Start'} →</span></a>`;
+  }).join('');
+  const act = (d.recent || []).map(a => { const b = BLOCKS.find(z => z.id === a.b); return `<li><span class="pip ${a.s}"></span><span><b>${esc(b ? b.title : a.b)}</b> <span class="dim">${LANGS[a.l] || a.l} ${a.s}</span></span><span class="dim ago">${ago(a.t)}</span><span class="xpc">+${XP[a.s] || 0}</span></li>`; }).join('');
+  show(`<div class="wrap dash">
+  <section class="card hero2"><div class="hl"><div class="dim sm">Welcome back</div><h1>${esc(S.user)}</h1><div class="rankline"><span class="rbadge r${rk.i}">${rk.name}</span><span class="dim">${rk.next ? (rk.to - x) + ' XP to ' + rk.next : 'Top rank reached'}</span></div><div class="pg pgb"><i id="rkbar" style="width:0"></i></div></div>
+  <div class="hr">${ns ? `<div class="dim sm">${nextStep(nl) && xpOf(nl) ? 'Continue where you left off' : 'Start here'}</div><h2>${esc(ns.b.title)}</h2><p class="dim">${LANGS[nl]} · ${ns.st === 'lesson' ? 'Lesson' : ns.st === 'guided' ? 'Guided build' : 'Solo challenge'} · +${XP[ns.st]} XP</p><a class="btn primary" href="#/learn/${nl}/${ns.b.id}">${xpOf(nl) ? 'Continue' : 'Start learning'}</a>` : `<h2>Track complete</h2><p class="dim">You cleared every block in ${LANGS[nl]}. Try the other language.</p><a class="btn primary" href="#/track/${nl === 'js' ? 'py' : 'js'}">Switch track</a>`}</div></section>
+  <div class="stats">${tile(x, 'Total XP', 'var(--lime)')}${tile(d.streak || 0, 'Day streak', '#ffb347')}${tile(d.position || 0, d.position ? 'of ' + d.players + ' on the board' : 'Leaderboard rank', 'var(--cyan)')}${tile(Object.keys(LANGS).reduce((a, l) => a + BLOCKS.filter(b => blockDone(b.id, l)).length, 0), 'Blocks cleared', 'var(--ok)')}</div>
+  <h2 class="sec2">Your tracks</h2><div class="grid2">${tracks}</div>
+  <div class="grid2"><section class="card"><h2>Recent activity</h2>${act ? `<ul class="acts">${act}</ul>` : '<p class="dim">Nothing yet. Finish your first lesson and it shows up here.</p>'}</section>
+  <section class="card"><h2>Leaderboard</h2><p>${d.position ? `You are <b class="lime">#${d.position}</b> out of ${d.players} players.` : 'Earn your first XP to join the board.'}</p><a class="btn" href="#/board">Open leaderboard</a></section></div></div>`, 'dash');
+  requestAnimationFrame(() => { const rb = $('#rkbar'); if (rb) rb.style.width = rk.pct + '%'; document.querySelectorAll('.stat .sn').forEach(el => countUp(el, +el.dataset.n)); });
 }
-async function submitAuth() {
-  const username = $('#u').value.trim(), password = $('#p').value;
-  $('#abtn').disabled = true; $('#aerr').textContent = '';
-  try {
-    const r = await api(authMode === 'login' ? '/login' : '/signup', { method: 'POST', body: JSON.stringify({ username, password }) });
-    S.token = r.token; S.user = r.username; localStorage.zorpToken = r.token; localStorage.zorpUser = r.username;
-    await loadAfterLogin();
-  } catch (e) { $('#aerr').textContent = e.message === 'Failed to fetch' ? 'Cannot reach the server.' : e.message; $('#abtn').disabled = false; }
-}
-function pickView() {
-  return `<div class="center" style="max-width:520px"><div class="card"><h1>Choose your first language</h1><p class="dim">Every language is its own track. You can switch any time and each keeps its own progress.</p>
-  <div class="row">${Object.entries(LANGS).map(([k, v]) => `<button class="primary" onclick="setLang('${k}');go('map')">${v}</button>`).join('')}</div></div></div>`;
-}
+function ago(t) { const m = Math.max(1, Math.round((Date.now() - t) / 60000)); return m < 60 ? m + 'm ago' : m < 1440 ? Math.round(m / 60) + 'h ago' : Math.round(m / 1440) + 'd ago'; }
+function countUp(el, to, ms = 900) { const t0 = performance.now(); (function f(t) { const k = Math.min(1, (t - t0) / ms); el.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))); if (k < 1 && el.isConnected) requestAnimationFrame(f); })(t0); }
 
 /* ---------- map ---------- */
 function mapView() {
-  return `<div class="wrap"><h1>${LANGS[S.lang]} track</h1><p class="dim">Tier 1: Basics</p>` + BLOCKS.map(b => {
-    const st = ['lesson', 'guided', 'solo'];
-    return `<div class="card"><h2>Block 1: ${esc(b.title)}</h2><div class="stages">${st.map(s => `<span class="stage ${isDone(b.id, s) ? 'd' : ''}">${isDone(b.id, s) ? '✓ ' : ''}${s}</span>`).join('')}</div>
-    <p><button class="primary" onclick="openBlock('${b.id}')">${st.every(s => isDone(b.id, s)) ? 'Replay' : st.some(s => isDone(b.id, s)) ? 'Continue' : 'Start'}</button></p></div>`;
-  }).join('') + `</div>`;
+  const l = S.lang || 'js', done = BLOCKS.filter(b => blockDone(b.id, l)).length, cur = nextStep(l);
+  let h = `<div class="wrap"><div class="maphead"><div><h1>${LANGS[l]} track</h1><p class="dim">${done} of ${BLOCKS.length} blocks cleared · ${xpOf(l)} XP</p></div><div class="tabs">${Object.entries(LANGS).map(([k, v]) => `<a class="tab ${k === l ? 'on' : ''}" href="#/track/${k}">${v}</a>`).join('')}</div></div><div class="pg pgb"><i style="width:${Math.round(100 * done / BLOCKS.length)}%"></i></div>`;
+  for (const t of [1, 2, 3, 4]) {
+    h += `<h2 class="tier">${TIERS[t]}</h2><div class="nodes">`;
+    BLOCKS.forEach((b, i) => {
+      if (b.tier !== t) return;
+      const un = unlocked(i, l), full = blockDone(b.id, l), isCur = cur && cur.b.id === b.id;
+      h += `<${un ? 'a href="#/learn/' + l + '/' + b.id + '"' : 'div'} class="node ${full ? 'full' : ''} ${!un ? 'lk' : ''} ${isCur ? 'cur' : ''}"><div class="nn">${full ? '✓' : un ? i + 1 : '🔒'}</div><div class="nt"><b>${esc(b.title)}</b><span class="dim">${esc(b.blurb)}</span><div class="pips">${STAGES.map(s => `<i class="${isDone(b.id, s, l) ? 'd' : ''}" title="${s}"></i>`).join('')}</div></div><span class="ngo">${!un ? 'Locked' : full ? 'Replay' : isCur ? 'Continue' : 'Start'}</span></${un ? 'a' : 'div'}>`;
+    });
+    h += `</div>`;
+  }
+  return h + `</div>`;
 }
 async function boardView() {
-  let tab = S.boardLang || S.lang;
-  let rows = [];
-  try { rows = (await api('/leaderboard?lang=' + tab)).rows; } catch {}
+  const tab = S.boardLang || 'all'; let rows = [], err = '';
+  try { rows = (await api('/leaderboard?lang=' + tab)).rows; } catch (e) { err = e.message; }
+  if (S.view !== 'board') return;
+  const medal = ['🥇', '🥈', '🥉'];
   $('#board').innerHTML = `<h1>Leaderboard</h1><div class="tabs">${['all', ...Object.keys(LANGS)].map(k => `<button class="tab ${k === tab ? 'on' : ''}" onclick="S.boardLang='${k}';boardView()">${k === 'all' ? 'All' : LANGS[k]}</button>`).join('')}</div>
-  <div class="card board"><table><tr><th>#</th><th>Player</th><th>XP</th></tr>${rows.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.username)}</td><td>${r.xp}</td></tr>`).join('') || '<tr><td colspan=3 class="dim">No scores yet. Be first.</td></tr>'}</table></div>
-  <p class="dim">XP is calculated by the server from finished steps.</p>`;
+  ${err ? `<div class="card errcard"><p class="err">${esc(err)}</p><button onclick="boardView()">Retry</button></div>` : `<div class="card board"><table>${rows.map((r, i) => `<tr class="${r.username === S.user ? 'me' : ''}" style="--d:${i * 40}ms"><td class="pos">${medal[i] || i + 1}</td><td>${esc(r.username)}${r.username === S.user ? ' <span class="you">you</span>' : ''}</td><td class="xr">${r.xp} XP</td></tr>`).join('') || '<tr><td colspan=3 class="dim">No scores yet. Be first.</td></tr>'}</table></div>`}
+  <p class="dim sm">XP is calculated by the server from finished steps.</p>`;
 }
 
 /* ---------- block ---------- */
 const blk = () => BLOCKS.find(b => b.id === S.block);
-function openBlock(id) { S.block = id; S.view = 'block'; const b = BLOCKS.find(x => x.id === id); setStage(!isDone(id, 'lesson') ? 'lesson' : !isDone(id, 'guided') ? 'guided' : 'solo'); }
+function resetStage() { S.idx = 0; S.hints = 0; S.solved = false; S.out = null; S.tests = null; S.code = null; }
 function setStage(st) {
   const b = blk();
   if (st === 'guided' && !isDone(b.id, 'lesson')) return toast('Finish the lesson first.');
   if (st === 'solo' && !isDone(b.id, 'guided')) return toast('Finish the guided build first.');
-  S.stage = st; S.idx = 0; S.hints = 0; S.solved = false; S.out = null; S.tests = null; S.code = null; S.view = 'block';
-  render();
+  S.stage = st; resetStage(); show(blockView(), 'block', bindEditor);
 }
 function initialCode() {
   const b = blk(), l = S.lang;
@@ -143,101 +211,128 @@ function initialCode() {
   return b.solo.start[l];
 }
 function blockView() {
-  const b = blk();
+  const b = blk(), bi = BLOCKS.indexOf(b);
   if (S.code == null) S.code = initialCode();
-  const tabs = ['lesson', 'guided', 'solo'].map(s => {
-    const lock = (s === 'guided' && !isDone(b.id, 'lesson')) || (s === 'solo' && !isDone(b.id, 'guided'));
-    return `<button class="tab ${S.stage === s ? 'on' : ''} ${lock ? 'lock' : ''}" onclick="setStage('${s}')">${isDone(b.id, s) ? '✓ ' : ''}${s}</button>`;
-  }).join('');
-  let left = '', n = 1, i = 0, actions = '';
+  const tabs = STAGES.map(s => { const lock = (s === 'guided' && !isDone(b.id, 'lesson')) || (s === 'solo' && !isDone(b.id, 'guided')); return `<button class="tab ${S.stage === s ? 'on' : ''} ${lock ? 'lock' : ''}" onclick="setStage('${s}')">${isDone(b.id, s) ? '✓ ' : lock ? '🔒 ' : ''}${s}</button>`; }).join('');
+  let left = '', n = 1, i = S.idx, actions = '';
   if (S.stage === 'lesson') {
-    const sc = b.lesson[S.idx]; n = b.lesson.length; i = S.idx;
-    left = `<h2>${esc(sc.title)}</h2><p>${sc.body}</p><p class="dim">Screen ${S.idx + 1} of ${n}</p>`;
-    actions = `<button class="primary" onclick="run()">Run</button><button onclick="resetCode()">Reset</button><div class="sp"></div>${S.idx > 0 ? `<button onclick="step(-1)">Back</button>` : ''}<button class="primary" onclick="step(1)">${S.idx === n - 1 ? 'Finish lesson' : 'Next'}</button>`;
+    const sc = b.lesson[S.idx]; n = b.lesson.length;
+    left = `<div class="kick">Lesson · screen ${S.idx + 1} of ${n}</div><h2>${esc(sc.title)}</h2><p>${sc.body}</p><p class="dim sm">Press Run, then change the code and run it again.</p>`;
+    actions = `<button class="primary" onclick="run()">▶ Run</button><button onclick="resetCode()">Reset</button><div class="sp"></div>${S.idx > 0 ? `<button onclick="step(-1)">Back</button>` : ''}<button class="primary" onclick="step(1)">${S.idx === n - 1 ? 'Finish lesson' : 'Next'}</button>`;
   } else if (S.stage === 'guided') {
-    const g = b.guided[S.idx]; n = b.guided.length; i = S.idx;
-    left = `<h2>Step ${S.idx + 1}/${n}: ${esc(g.title)}</h2><p>${g.text}</p>${hintHtml(g.hints)}<p><button onclick="S.hints=Math.min(S.hints+1,${g.hints.length});render()" ${S.hints >= g.hints.length ? 'disabled' : ''}>Hint</button></p>`;
-    actions = `<button class="primary" onclick="check()">Check</button><button onclick="run()">Run</button><div class="sp"></div>${S.solved ? `<button class="primary" onclick="step(1)">${S.idx === n - 1 ? 'Finish build' : 'Next step'}</button>` : ''}`;
+    const g = b.guided[S.idx]; n = b.guided.length;
+    left = `<div class="kick">Guided build · step ${S.idx + 1} of ${n}</div><h2>${esc(g.title)}</h2><p>${g.text}</p>${hintHtml(g.hints)}<p><button onclick="hint(${g.hints.length})" ${S.hints >= g.hints.length ? 'disabled' : ''}>💡 Hint ${S.hints}/${g.hints.length}</button></p>`;
+    actions = `<button class="primary" onclick="check()">✓ Check</button><button onclick="run()">▶ Run</button><button onclick="resetCode()">Reset</button><div class="sp"></div>${S.solved ? `<button class="primary pulse" onclick="step(1)">${S.idx === n - 1 ? 'Finish build' : 'Next step →'}</button>` : ''}`;
   } else {
     const so = b.solo; n = 1;
-    left = `<h2>Solo challenge</h2><p>${so.text}</p>${hintHtml(so.hints)}<p><button onclick="S.hints=Math.min(S.hints+1,${so.hints.length});render()" ${S.hints >= so.hints.length ? 'disabled' : ''}>Hint</button></p>` + (S.solved ? learnedHtml(b) : '');
-    actions = `<button class="primary" onclick="check()">Run tests</button><button onclick="run()">Run</button>`;
+    left = `<div class="kick">Solo challenge · random tests every run</div><h2>${esc(b.title)}</h2><p>${so.text}</p>${hintHtml(so.hints)}<p><button onclick="hint(${so.hints.length})" ${S.hints >= so.hints.length ? 'disabled' : ''}>💡 Hint ${S.hints}/${so.hints.length}</button></p>` + (S.solved ? learnedHtml(b, bi) : '');
+    actions = `<button class="primary" onclick="check()">⚡ Run tests</button><button onclick="run()">▶ Run</button><button onclick="resetCode()">Reset</button>`;
   }
-  const pct = S.stage === 'solo' ? (S.solved ? 100 : 0) : Math.round(((i + (S.solved || S.stage === 'lesson' && false ? 1 : 0)) / n) * 100);
-  return `<div class="wrap"><div class="tabs">${tabs}</div><div class="pg"><i style="width:${pct}%"></i></div><div class="split"><div class="card">${left}</div><div>
-  <div class="editor"><div class="gutter" id="gut"></div><textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea></div>
-  <div class="row" style="margin-top:10px">${actions}</div><div class="out" id="out">${S.out || '<span class="dim">Output appears here. Ctrl+Enter to run.</span>'}</div></div></div></div>`;
+  const pct = S.stage === 'solo' ? (S.solved ? 100 : 0) : Math.round(100 * (S.idx + (S.stage === 'guided' && S.solved ? 1 : 0)) / n);
+  return `<div class="wrap blockw"><div class="crumbs"><a href="#/track/${S.lang}">← ${LANGS[S.lang]} track</a><span class="dim">Block ${bi + 1} · ${esc(b.title)}</span></div><div class="tabs">${tabs}</div><div class="pg"><i style="width:${pct}%"></i></div><div class="split"><div class="card lessonc">${left}</div><div class="work">
+  <div class="editor"><div class="gutter" id="gut"></div><div class="ecode"><pre class="hl" id="hl" aria-hidden="true"></pre><textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="code editor"></textarea></div></div>
+  <div class="row acts2">${actions}</div><div class="out" id="out">${S.out || '<span class="dim">Output appears here. Ctrl+Enter runs your code.</span>'}</div></div></div></div>`;
 }
+function hint(max) { S.hints = Math.min(S.hints + 1, max); show(blockView(), 'block', bindEditor); }
 const hintHtml = h => h.slice(0, S.hints).map(x => `<div class="hint">${esc(x)}</div>`).join('');
-function learnedHtml(b) {
-  return `<h2 class="ok">Block cleared</h2><div class="learned"><b>What you learned</b><ul>${b.learned.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div><b>A clean solution to compare with yours:</b><pre class="sol">${esc(b.solo.ref[S.lang])}</pre><p><button class="primary" onclick="go('map')">Back to map</button></p>`;
+function learnedHtml(b, bi) {
+  const nx = BLOCKS[bi + 1];
+  return `<h2 class="ok">Block cleared</h2><div class="learned"><b>What you learned</b><ul>${b.learned.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div><b>A clean solution to compare with yours:</b><pre class="sol">${esc(b.solo.ref[S.lang])}</pre><div class="row"><a class="btn" href="#/track/${S.lang}">Back to map</a>${nx ? `<a class="btn primary" href="#/learn/${S.lang}/${nx.id}">Next: ${esc(nx.title)} →</a>` : `<a class="btn primary" href="#/dashboard">Dashboard</a>`}</div>`;
+}
+/* syntax highlight overlay */
+const KW = { js: 'let const var function return if else for while of in new true false null undefined break continue switch case class typeof', py: 'def return if elif else for while in not and or True False None break continue import from class lambda pass is range' };
+function hlCode(src, lang) {
+  const kw = new Set(KW[lang].split(' ')); const re = lang === 'py' ? /(#.*)|("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')|(\b\d+(?:\.\d+)?\b)|([A-Za-z_]\w*)|(_{2,})/g : /(\/\/.*)|("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_$][\w$]*)|(_{2,})/g;
+  let o = '', last = 0, m;
+  while ((m = re.exec(src))) { o += esc(src.slice(last, m.index)); last = re.lastIndex; const t = esc(m[0]); o += m[1] ? `<i class="c">${t}</i>` : m[2] ? `<i class="s">${t}</i>` : m[3] ? `<i class="n">${t}</i>` : m[5] ? `<i class="b">${t}</i>` : kw.has(m[4]) ? `<i class="k">${t}</i>` : t; }
+  return o + esc(src.slice(last)) + '\n';
 }
 function bindEditor() {
-  const t = $('#code'), g = $('#gut');
+  const t = $('#code'), g = $('#gut'), h = $('#hl'); if (!t) return;
   t.value = S.code;
-  const upd = () => { S.code = t.value; g.textContent = t.value.split('\n').map((_, i) => i + 1).join('\n'); };
-  t.addEventListener('input', () => { upd(); if (S.stage === 'guided' || S.stage === 'solo') S.solved = S.solved && false; });
-  t.addEventListener('scroll', () => { g.style.transform = `translateY(${-t.scrollTop}px)`; });
+  const upd = () => { S.code = t.value; g.textContent = t.value.split('\n').map((_, i) => i + 1).join('\n'); h.innerHTML = hlCode(t.value, S.lang); };
+  t.addEventListener('input', () => { upd(); if (S.stage !== 'lesson' && S.solved) { S.solved = false; } });
+  const sc = () => { h.style.transform = `translate(${-t.scrollLeft}px,${-t.scrollTop}px)`; g.style.transform = `translateY(${-t.scrollTop}px)`; };
+  t.addEventListener('scroll', sc);
   t.addEventListener('keydown', e => {
-    if (e.key === 'Tab') { e.preventDefault(); const s = t.selectionStart; t.setRangeText('    ', s, t.selectionEnd, 'end'); upd(); }
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); run(); }
+    if (e.key === 'Tab') { e.preventDefault(); t.setRangeText('    ', t.selectionStart, t.selectionEnd, 'end'); upd(); }
+    else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); run(); }
+    else if (e.key === 'Enter' && t.selectionStart === t.selectionEnd) {
+      e.preventDefault(); const p = t.selectionStart, before = t.value.slice(0, p), ln = before.slice(before.lastIndexOf('\n') + 1), ind = /^\s*/.exec(ln)[0];
+      const more = /[{:\[(]\s*$/.test(ln) ? '    ' : ''; t.setRangeText('\n' + ind + more, p, p, 'end'); upd();
+    }
   });
-  g.parentElement.style.overflow = 'hidden';
   upd();
 }
-function resetCode() { S.code = initialCode(); S.out = null; render(); }
-async function ready(btn) {
-  if (S.lang === 'py') { setOut('<span class="dim">Loading Python (first time takes a few seconds)...</span>'); await Runner.warm('py'); }
-}
+function resetCode() { S.code = initialCode(); S.out = null; show(blockView(), 'block', bindEditor); }
+async function ready() { if (S.lang === 'py') { setOut('<span class="dim">Loading Python (first time takes a few seconds)...</span>'); await Runner.warm('py'); } }
 function setOut(h) { S.out = h; const o = $('#out'); if (o) o.innerHTML = h; }
 async function run() {
-  await ready();
-  setOut('<span class="dim">Running...</span>');
+  await ready(); setOut('<span class="dim">Running...</span>');
   const r = await Runner.run(S.lang, S.code);
   let h = r.out ? `<div class="t">output</div>${esc(r.out)}` : '';
   if (r.error) h += `<div class="err">${esc(r.error)}</div>` + (friendlyError(S.lang, r.error) ? `<div class="hint">${esc(friendlyError(S.lang, r.error))}</div>` : '');
   setOut(h || '<span class="dim">(no output)</span>');
 }
 async function check() {
-  const b = blk();
-  const checks = S.stage === 'guided' ? b.guided[S.idx].checks : (S.tests = b.solo.gen());
-  await ready();
-  setOut('<span class="dim">Checking...</span>');
-  const r = await Runner.run(S.lang, S.code, checks.map(c => c.expr));
-  if (r.error) { setOut(`<div class="err">${esc(r.error)}</div>` + (friendlyError(S.lang, r.error) ? `<div class="hint">${esc(friendlyError(S.lang, r.error))}</div>` : '')); return; }
+  const b = blk(), l = S.lang;
+  const checks = S.stage === 'guided' ? stepChecks(b.guided[S.idx], l) : (S.tests = soloChecks(b, l));
+  await ready(); setOut('<span class="dim">Running the tests...</span>');
+  const r = await Runner.run(l, S.code, checks.map(c => c.expr));
+  if (r.error) { S.solved = false; return setOut(`<div class="err">${esc(r.error)}</div>` + (friendlyError(l, r.error) ? `<div class="hint">${esc(friendlyError(l, r.error))}</div>` : '')); }
   let pass = 0, h = '';
   checks.forEach((c, k) => {
-    const x = r.results[k];
-    const ok = x && x.ok && JSON.stringify(x.v) === JSON.stringify(c.expect);
-    if (ok) pass++;
+    const x = r.results[k], ok = x && x.ok && same(x.v, c.expect); if (ok) pass++;
     const got = !x ? '?' : x.ok ? (x.v === null ? 'nothing (did you return it?)' : JSON.stringify(x.v)) : x.e;
-    h += `<div class="test ${ok ? 'ok' : 'err'}">${ok ? '✓' : '✗'} <code>${esc(c.expr)}</code>${ok ? '' : ` expected ${esc(JSON.stringify(c.expect))}, got ${esc(got)}`}</div>`;
+    h += `<div class="test ${ok ? 'ok' : 'err'}" style="--d:${k * 90}ms"><span class="tk">${ok ? '✓' : '✗'}</span> <code>${esc(c.expr)}</code>${ok ? '' : `<div class="why">expected ${esc(JSON.stringify(c.expect))}, got ${esc(got)}</div>`}</div>`;
   });
   const all = pass === checks.length;
-  h = `<div class="t">${pass}/${checks.length} passed</div>` + h;
-  if (all) {
-    S.solved = true;
-    if (S.stage === 'solo') { markDone(b.id, 'solo'); toast('+' + XP.solo + ' XP'); }
-    h += '<div class="ok">All good.</div>';
-  }
-  S.out = h;
-  render();
+  h = `<div class="t ${all ? 'ok' : ''}">${pass}/${checks.length} tests passed</div>` + h;
+  S.out = h; S.solved = all;
+  if (!all) { setOut(h); $('#out').classList.remove('shake'); void $('#out').offsetWidth; $('#out').classList.add('shake'); return; }
+  if (S.stage === 'solo') { levelComplete(b); }
+  else { show(blockView(), 'block', bindEditor); }
 }
 function step(d) {
   const b = blk();
+  const again = () => show(blockView(), 'block', bindEditor);
   if (S.stage === 'lesson') {
-    if (S.idx + d >= b.lesson.length) { if (!isDone(b.id, 'lesson')) { markDone(b.id, 'lesson'); toast('+' + XP.lesson + ' XP'); } return setStage('guided'); }
-    S.idx += d; S.code = null; S.out = null; return render();
+    if (S.idx + d >= b.lesson.length) { if (!isDone(b.id, 'lesson')) { markDone(b.id, 'lesson'); xpPop(XP.lesson); } return setStage('guided'); }
+    S.idx += d; S.code = null; S.out = null; return again();
   }
   if (S.stage === 'guided') {
     if (!S.solved) return toast('Run Check and pass it first.');
-    if (S.idx + d >= b.guided.length) { if (!isDone(b.id, 'guided')) { markDone(b.id, 'guided'); toast('+' + XP.guided + ' XP'); } return setStage('solo'); }
-    S.code += '\n\n' + b.guided[S.idx + d].add[S.lang]; S.idx += d; S.hints = 0; S.solved = false; S.out = null; render();
+    if (S.idx + d >= b.guided.length) { if (!isDone(b.id, 'guided')) { markDone(b.id, 'guided'); xpPop(XP.guided); } return setStage('solo'); }
+    S.code += '\n\n' + b.guided[S.idx + d].add[S.lang]; S.idx += d; S.hints = 0; S.solved = false; S.out = null; again();
   }
+}
+/* level complete */
+function levelComplete(b) {
+  const before = totalXp(), rb = rankOf(before), first = !isDone(b.id, 'solo');
+  if (first) markDone(b.id, 'solo');
+  const after = totalXp(), ra = rankOf(after), bi = BLOCKS.indexOf(b), nx = BLOCKS[bi + 1];
+  show(blockView(), 'block', bindEditor);
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = `<canvas id="conf"></canvas><div class="mcard"><div class="mk">${bi === BLOCKS.length - 1 ? 'Track complete' : 'Block cleared'}</div><h1>${esc(b.title)}</h1><div class="gain"><span id="gx">0</span> XP</div><div class="dim">${first ? 'earned this block' : 'already cleared, replay for fun'}</div>
+  ${ra.i > rb.i ? `<div class="rankup">Rank up: <b>${ra.name}</b></div>` : `<div class="pg pgb"><i style="width:${rb.pct}%" id="mbar"></i></div><div class="dim sm">${ra.next ? (ra.to - after) + ' XP to ' + ra.next : 'Top rank'}</div>`}
+  <div class="row cen">${nx ? `<a class="btn primary" href="#/learn/${S.lang}/${nx.id}" onclick="closeModal()">Next: ${esc(nx.title)} →</a>` : ''}<button onclick="closeModal()">Review solution</button><a class="btn" href="#/track/${S.lang}" onclick="closeModal()">Map</a></div></div>`;
+  document.body.appendChild(m);
+  countUp($('#gx'), first ? BLOCK_XP : 0, 1100); setTimeout(() => { const mb = $('#mbar'); if (mb) mb.style.width = ra.pct + '%'; }, 200);
+  confetti($('#conf'));
+}
+function closeModal() { const m = $('.modal'); if (m) m.remove(); }
+function confetti(c) {
+  const x = c.getContext('2d'); c.width = innerWidth; c.height = innerHeight; const cols = ['#C6F94B', '#46E3FF', '#ffb347', '#ff6b9a', '#fff'];
+  const ps = Array.from({ length: 140 }, () => ({ x: c.width / 2, y: c.height * .4, vx: (Math.random() - .5) * 16, vy: -Math.random() * 15 - 3, s: 4 + Math.random() * 6, c: cols[Math.random() * cols.length | 0], r: Math.random() * 6 }));
+  let f = 0; (function d() { if (!c.isConnected || f++ > 170) return; x.clearRect(0, 0, c.width, c.height); ps.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += .42; p.vx *= .99; p.r += .2; x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.fillStyle = p.c; x.globalAlpha = Math.max(0, 1 - f / 170); x.fillRect(-p.s / 2, -p.s / 3, p.s, p.s * .6); x.restore(); }); requestAnimationFrame(d); })();
 }
 
 (async function init() {
-  if (S.token && S.user) await waitServer();
-  if (S.token && S.user) { try { await api('/me'); await loadAfterLogin(); return; } catch (e) { if (e.status === 401) { delete localStorage.zorpToken; S.token = S.user = null; } else { await loadAfterLogin(); return; } } }
-  render();
+  route();
+  if (S.token && S.user) {
+    await waitServer();
+    try { await api('/me'); await loadAfterLogin(); } catch (e) { if (e.status === 401) { delete localStorage.zorpToken; delete localStorage.zorpUser; S.token = S.user = null; } else { const lc = JSON.parse(localStorage[key()] || '{}'); S.done = lc.done || {}; S.lang = lc.lang || null; } }
+  }
+  S._authed();
+  if (!S.token && PROTECTED.test(location.hash.slice(1))) route();
 })();
