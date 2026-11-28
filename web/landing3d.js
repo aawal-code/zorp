@@ -16,16 +16,20 @@ window.Logo3D = { mount(el) {
   const lime = new THREE.Color('#C6F94B'), cyan = new THREE.Color('#46E3FF'), dark = new THREE.Color('#1b242c');
   const root = new THREE.Group(), tilt = new THREE.Group(); scene.add(root); root.add(tilt);
   const bevel = { bevelEnabled: true, bevelThickness: .08, bevelSize: .08, bevelSegments: 4, curveSegments: 14 };
-  const rimM = new THREE.MeshStandardMaterial({ color: lime, emissive: lime, emissiveIntensity: .35, metalness: .3, roughness: .35 });
+  const rimM = new THREE.MeshStandardMaterial({ color: lime, emissive: lime, emissiveIntensity: .3, metalness: .2, roughness: .4 });
   const rimS = rr(4.1, 4.1, 1.0); rimS.holes.push(rr(3.7, 3.7, .8)); const rim = new THREE.Mesh(new THREE.ExtrudeGeometry(rimS, { depth: .5, ...bevel }), rimM); rim.position.z = -.3; tilt.add(rim);
-  const face = new THREE.Mesh(new THREE.ExtrudeGeometry(rr(3.8, 3.8, .85), { depth: .5, ...bevel }), new THREE.MeshStandardMaterial({ color: '#11161A', metalness: .6, roughness: .3 })); face.position.z = -.05; tilt.add(face);
+  const face = new THREE.Mesh(new THREE.ExtrudeGeometry(rr(3.8, 3.8, .85), { depth: .5, ...bevel }), new THREE.MeshStandardMaterial({ color: '#141b22', emissive: '#0a1218', metalness: .25, roughness: .55 })); face.position.z = -.05; tilt.add(face);
   const lm = new THREE.MeshStandardMaterial({ color: lime, emissive: lime, emissiveIntensity: .9, roughness: .25 });
   const L1 = 1.39, capG = new THREE.CapsuleGeometry(.17, L1, 6, 16);
   const b1 = new THREE.Mesh(capG, lm), b2 = new THREE.Mesh(capG, lm); tilt.add(b1, b2);
   const curM = new THREE.MeshStandardMaterial({ color: cyan, emissive: cyan, emissiveIntensity: .8 });
   const cur = new THREE.Mesh(new THREE.BoxGeometry(1, .38, .34), curM); tilt.add(cur);
   const A = Math.atan2(.85, 1.1);
-  const pr = [new Part(rim, 70, 15), new Part(face, 80, 15), new Part(b1, 110, 12), new Part(b2, 100, 12), new Part(cur, 90, 11)];
+  const zm = (len, mat) => new THREE.Mesh(new THREE.CapsuleGeometry(.17, len, 8, 20), mat);
+  const dm = new THREE.MeshStandardMaterial({ color: cyan, emissive: cyan, emissiveIntensity: .8, roughness: .25 });
+  const zt = zm(1.9, lm), zb = zm(1.9, lm), zd = zm(Math.hypot(1.9, 2.1), dm); tilt.add(zt, zb, zd);
+  const pr = [new Part(rim, 70, 15), new Part(face, 80, 15), new Part(b1, 110, 12), new Part(b2, 100, 12), new Part(cur, 90, 11), new Part(zt, 100, 12), new Part(zb, 100, 12), new Part(zd, 90, 11)];
+  [5, 6, 7].forEach(i => { pr[i].s.forEach(q => { q.x = .001; q.t = .001; }); });
   pr[0].o.position.z = -.3;
   // pixel cubes
   const cubeG = new THREE.BoxGeometry(.62, .62, .62), cubes = [], zmap = ['11111', '00010', '00100', '01000', '11111'];
@@ -45,15 +49,17 @@ window.Logo3D = { mount(el) {
   const NAMES = ['B', 'Z', 'PIXEL']; let state = 2, ex = 0, exT = 0;
   const curTarget = cyan.clone();
   function layout() {
-    const e = ex, z = 1.4 * e;
+    const e = ex, z = .8 * e;
     if (state === 0) {
       pr[0].to([0, 0, -.3 - .9 * e], [0, 0, 0], [1, 1, 1]); pr[1].to([0, 0, -.05 - .4 * e], [0, 0, 0], [1, 1, 1]);
       pr[2].to([-.65, .425, .75 + z], [0, 0, -(A + Math.PI / 2)], [1, 1, 1]); pr[3].to([-.65, -.425, .75 + z * 1.1], [0, 0, A - Math.PI / 2], [1, 1, 1]);
       pr[4].to([1.0, -.45, .75 + z * 1.6], [0, 0, 0], [1, 1, 1]); curTarget.copy(cyan);
+      pr[5].to([0, 1.05, .2], [0, 0, 1.57], [.001, .001, .001]); pr[6].to([0, -1.05, .2], [0, 0, 1.57], [.001, .001, .001]); pr[7].to([0, 0, .2], [0, 0, .85], [.001, .001, .001]);
     } else if (state === 1) {
       pr[0].to([0, 0, -.3], [0, 0, 0], [1, 1, 1]); pr[1].to([0, 0, -.05], [0, 0, 0], [1, 1, 1]);
-      pr[2].to([0, 1.05, .75 + z], [0, 0, Math.PI / 2], [1, 1.37, 1]); pr[3].to([0, -1.05, .75 + z], [0, 0, Math.PI / 2], [1, 1.37, 1]);
-      pr[4].to([0, 0, .75 + z * 1.5], [0, 0, .836], [2.84, .9, 1]); curTarget.copy(lime);
+      pr[2].to([-.65, .425, .2], [0, 0, 2.2], [.001, .001, .001]); pr[3].to([-.65, -.425, .2], [0, 0, -2.2], [.001, .001, .001]); pr[4].to([1.0, -.45, .2], [0, 0, 1], [.001, .001, .001]);
+      pr[5].to([0, 1.05, .75 + z], [0, 0, Math.PI / 2], [1, 1, 1]); pr[6].to([0, -1.05, .75 + z], [0, 0, Math.PI / 2], [1, 1, 1]);
+      pr[7].to([0, 0, .75 + z * 1.5], [0, 0, -(Math.PI / 2 - Math.atan2(2.1, 1.9))], [1, 1, 1]); curTarget.copy(lime);
     } else {
       pr.forEach((p, i) => p.to([p.o.position.x * .2, p.o.position.y * .2, -2], [0, 0, 0], [.001, .001, .001]));
     }

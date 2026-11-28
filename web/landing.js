@@ -2,7 +2,7 @@ function landingView() {
   const langs = [['JavaScript', 1], ['Python', 1], ['HTML', 0], ['CSS', 0], ['TypeScript', 0], ['React / TSX', 0], ['C', 0], ['C++', 0], ['C#', 0], ['Java', 0], ['Go', 0], ['Rust', 0]];
   return `<div class="lp">
 <canvas id="rain"></canvas>
-<nav class="lnav"><img src="logo-lockup.svg" alt="zorp" style="height:40px"><div class="sp"></div><a href="#how">How it works</a><a href="#langs">Languages</a><a href="#fair">Fair play</a><button onclick="enter('login')">Log in</button><button class="primary" onclick="enter('signup')">Play free</button></nav>
+<nav class="lnav"><img src="logo-lockup.svg" alt="zorp" style="height:40px"><div class="sp"></div><span class="srv" id="srvpill"></span><a href="#how">How it works</a><a href="#langs">Languages</a><a href="#fair">Fair play</a><button onclick="enter('login')">Log in</button><button class="primary" onclick="enter('signup')">Play free</button></nav>
 <header class="hero"><div class="heroText">
 <div class="tag">free · in your browser · no install</div>
 <h1>Learn to code by <span class="glow">playing</span><span class="caret"></span></h1>
@@ -40,9 +40,10 @@ function landingView() {
 <p class="dim rv">First load can take up to a minute while the free server wakes up.</p></section>
 <footer class="lfoot">Made by <b>Aawal</b></footer></div>`;
 }
-function enter(mode) { authMode = mode; go('auth'); scrollTo(0, 0); }
+async function enter(mode) { await waitServer(); authMode = mode; go('auth'); scrollTo(0, 0); }
 let _l3d = null, _io = null, _rain = null;
 function mountLanding() {
+  const pill = document.getElementById('srvpill'); const upd = () => { if (!pill || !pill.isConnected) return; pill.className = 'srv ' + (Srv.ready ? 'on' : ''); pill.textContent = Srv.ready ? 'server ready' : 'server waking...'; if (!Srv.ready) setTimeout(upd, 800); }; upd(); Srv.p.then(upd);
   const el = document.getElementById('logo3d');
   const go3 = () => { if (!el || !el.isConnected) return; _l3d = window.Logo3D.mount(el); if (_l3d) el.querySelector('.fallback')?.remove(); };
   if (window.Logo3D) go3(); else window.addEventListener('logo3d', go3, { once: true });

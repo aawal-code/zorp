@@ -1,4 +1,16 @@
 const API = (window.ZORP_API || '') + '/api';
+const sleepMs = ms => new Promise(r => setTimeout(r, ms));
+const Srv = { ready: false, t0: Date.now() };
+Srv.p = (async () => { const demo = /[?&]wake=demo/.test(location.search); if (demo) await sleepMs(9000); for (;;) { try { const r = await fetch((window.ZORP_API || '') + '/api/health', { cache: 'no-store' }); if (r.ok) { Srv.ready = true; return; } } catch (e) {} await sleepMs(2500); } })();
+const WAKE_LINES = ['starting container', 'mounting database', 'warming up the runtime', 'opening ports', 'almost there'];
+async function waitServer() {
+  if (Srv.ready) return;
+  const o = document.createElement('div'); o.id = 'wake';
+  o.innerHTML = `<div class="wk"><img src="logo-tile.svg" class="wlogo" alt=""><h2>Waking the server up</h2><p class="dim">The free server sleeps when nobody is around. It takes up to a minute.</p><div class="bar"><i id="wbar"></i></div><div class="wrow"><span id="wline">starting container</span><span id="wpct">0%</span></div></div>`;
+  document.body.appendChild(o); const t0 = Date.now();
+  const iv = setInterval(() => { const el = (Date.now() - t0) / 1000, pct = Math.min(95, 95 * (1 - Math.exp(-el / 18))); $('#wbar').style.width = pct + '%'; $('#wpct').textContent = Math.floor(pct) + '%'; $('#wline').textContent = WAKE_LINES[Math.min(WAKE_LINES.length - 1, Math.floor(el / 9))] + '...'; }, 250);
+  await Srv.p; clearInterval(iv); $('#wbar').style.width = '100%'; $('#wpct').textContent = '100%'; $('#wline').textContent = 'server ready'; await sleepMs(450); o.classList.add('out'); setTimeout(() => o.remove(), 400);
+}
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const LANGS = { js: 'JavaScript', py: 'Python' };
@@ -225,6 +237,7 @@ function step(d) {
 }
 
 (async function init() {
+  if (S.token && S.user) await waitServer();
   if (S.token && S.user) { try { await api('/me'); await loadAfterLogin(); return; } catch (e) { if (e.status === 401) { delete localStorage.zorpToken; S.token = S.user = null; } else { await loadAfterLogin(); return; } } }
   render();
 })();
