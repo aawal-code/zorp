@@ -94,7 +94,7 @@ function topbar() {
   const l = S.lang || 'js', r = rankOf(totalXp());
   const nav = S.user ? `<nav class="tnav"><a href="#/dashboard" class="${S.view === 'dash' ? 'on' : ''}">Dashboard</a><a href="#/track/${l}" class="${S.view === 'map' || S.view === 'block' ? 'on' : ''}">Learn</a><a href="#/board" class="${S.view === 'board' ? 'on' : ''}">Leaderboard</a></nav>` : '';
   return `<header class="top"><a class="brand" href="${S.user ? '#/dashboard' : '#/'}"><img src="logo-lockup.svg" alt="zorp" style="height:38px"></a>${nav}<div class="sp"></div>` +
-    (S.user ? `<span class="chip rk r${r.i}"><b>${r.name}</b></span><span class="chip xpchip"><b>${totalXp()}</b> XP</span><a class="chip user" href="#/u/${esc(S.user)}">${avatar((S.me || {}).avatar, (S.me || {}).color, 20)}<span>${esc(S.user)}</span></a><button class="ghost" onclick="logout()" title="Log out">${ic('logout', 16)}</button>` : `<a class="ghostl" href="#/">Back</a>`) + `</header>`;
+    (S.user ? `<span class="chip rk r${r.i}"><b>${r.name}</b></span><span class="chip xpchip"><b>${totalXp()}</b> XP</span><a class="chip user" href="#/u/${esc(S.user)}">${avatar((S.me || {}).avatar, (S.me || {}).color, 20, avo(S.me || {}, S.user))}<span>${esc(S.user)}</span></a><button class="ghost" onclick="logout()" title="Log out">${ic('logout', 16)}</button>` : `<a class="ghostl" href="#/">Back</a>`) + `</header>`;
 }
 function bottomNav() {
   if (!S.user || S.view === 'landing' || S.view === 'auth') return '';
@@ -149,7 +149,7 @@ async function dashView() {
   let d;
   try { d = await api('/dashboard'); }
   catch (e) { if (e.status === 401) return logout(true); return show(`<div class="wrap"><div class="card errcard"><h2>Could not load your dashboard</h2><p class="dim">${esc(e.message)}</p><button class="primary" onclick="route()">Try again</button></div></div>`, 'dash'); }
-  S.dash = d; if (!S.me) S.me = { avatar: d.profile.avatar, color: d.profile.color, bio: d.profile.bio }; S.done = mergeDone(S.done, d.done); if (!S.lang && d.prefs && LANGS[d.prefs.lang]) S.lang = d.prefs.lang; saveLocal();
+  S.dash = d; if (!S.me) S.me = { ...d.profile, username: S.user }; S.done = mergeDone(S.done, d.done); if (!S.lang && d.prefs && LANGS[d.prefs.lang]) S.lang = d.prefs.lang; saveLocal();
   if (S.view !== 'dash') return;
   const x = totalXp(), rk = rankOf(x), ns = nextStep(S.lang || 'js');
   const nl = S.lang || 'js';
@@ -161,7 +161,7 @@ async function dashView() {
   }).join('');
   const act = (d.recent || []).map(a => { const b = BLOCKS.find(z => z.id === a.b); return `<li><span class="pip ${a.s}"></span><span><b>${esc(b ? b.title : a.b)}</b> <span class="dim">${LANGS[a.l] || a.l} ${a.s}</span></span><span class="dim ago">${ago(a.t)}</span><span class="xpc">+${XP[a.s] || 0}</span></li>`; }).join('');
   show(`<div class="wrap dash">
-  <section class="card hero2"><div class="hl"><div class="dim sm">Welcome back</div><div class="idrow">${avatar((S.me || d.profile || {}).avatar, (S.me || d.profile || {}).color, 56)}<h1>${esc(S.user)}</h1></div><div class="rankline"><span class="rbadge r${rk.i}">${rk.name}</span><span class="dim">${rk.next ? (rk.to - x) + ' XP to ' + rk.next : 'Top rank reached'}</span></div><div class="pg pgb"><i id="rkbar" style="width:0"></i></div></div>
+  <section class="card hero2"><div class="hl"><div class="dim sm">Welcome back</div><div class="idrow">${avatar((S.me || d.profile || {}).avatar, (S.me || d.profile || {}).color, 56, avo(S.me || d.profile || {}, S.user))}<h1>${esc(S.user)}</h1></div><div class="rankline"><span class="rbadge r${rk.i}">${rk.name}</span><span class="dim">${rk.next ? (rk.to - x) + ' XP to ' + rk.next : 'Top rank reached'}</span></div><div class="pg pgb"><i id="rkbar" style="width:0"></i></div></div>
   <div class="hr">${ns ? `<div class="dim sm">${nextStep(nl) && xpOf(nl) ? 'Continue where you left off' : 'Start here'}</div><h2>${esc(ns.b.title)}</h2><p class="dim">${LANGS[nl]} · ${ns.st === 'lesson' ? 'Lesson' : ns.st === 'guided' ? 'Guided build' : 'Solo challenge'} · +${XP[ns.st]} XP</p><a class="btn primary" href="#/learn/${nl}/${ns.b.id}">${xpOf(nl) ? 'Continue' : 'Start learning'}</a>` : `<h2>Track complete</h2><p class="dim">You cleared every block in ${LANGS[nl]}. Try the other language.</p><a class="btn primary" href="#/track/${nl === 'js' ? 'py' : 'js'}">Switch track</a>`}</div></section>
   <div class="stats">${tile(x, 'Total XP', 'var(--lime)')}${tile(d.streak || 0, 'Day streak', '#ffb347')}${tile(d.position || 0, d.position ? 'of ' + d.players + ' on the board' : 'Leaderboard rank', 'var(--cyan)')}${tile(Object.keys(LANGS).reduce((a, l) => a + BLOCKS.filter(b => blockDone(b.id, l)).length, 0), 'Blocks cleared', 'var(--ok)')}</div>
   <h2 class="sec2">Your tracks</h2><div class="grid2">${tracks}</div>
@@ -172,6 +172,7 @@ async function dashView() {
 function ago(t) { const m = Math.max(1, Math.round((Date.now() - t) / 60000)); return m < 60 ? m + 'm ago' : m < 1440 ? Math.round(m / 60) + 'h ago' : Math.round(m / 1440) + 'd ago'; }
 function countUp(el, to, ms = 900) { const t0 = performance.now(); (function f(t) { const k = Math.min(1, (t - t0) / ms); el.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))); if (k < 1 && el.isConnected) requestAnimationFrame(f); })(t0); }
 
+const avo = (p, u) => ({ u: u || p.username, v: p.picv, sh: p.shape });
 const rpill = (n, i) => `<span class="rbadge sm r${i}">${esc(n || 'Rookie')}</span>`;
 /* ---------- profile ---------- */
 async function profileView(name) {
@@ -181,25 +182,73 @@ async function profileView(name) {
   catch (e) { return show(`<div class="wrap"><div class="card errcard"><h2>${e.status === 404 ? 'Player not found' : 'Could not load this profile'}</h2><p class="dim">${esc(e.message)}</p><a class="btn" href="#/board">Leaderboard</a></div></div>`, 'profile'); }
   if (S.view !== 'profile') return;
   const mine = S.user && S.user.toLowerCase() === p.username.toLowerCase();
-  if (mine) S.me = { avatar: p.avatar, color: p.color, bio: p.bio };
-  S.edit = { avatar: p.avatar, color: p.color, bio: p.bio, open: false };
+  if (mine) S.me = p;
+  S.edit = { avatar: p.avatar, color: p.color, bio: p.bio, banner: p.banner, shape: p.shape, picv: p.picv, tab: 'icons', username: p.username };
   const rk = RANKS.map(r => r[0]), nxt = RANKS[p.rankIdx + 1];
-  show(`<div class="wrap prof" style="--pc:${p.color}"><div class="card pcard"><div class="pbanner"></div><div class="phead"><div id="pav">${avatar(p.avatar, p.color, 96)}</div><div class="pinfo"><h1>${esc(p.username)}</h1><div class="rankline">${rpill(p.rank, p.rankIdx)}<span class="dim">${p.xp} XP${nxt ? ' · ' + (nxt[1] - p.xp) + ' XP to ' + nxt[0] : ''}</span></div><p class="bio" id="pbio">${p.bio ? esc(p.bio) : '<span class="dim">' + (mine ? 'No bio yet. Say something about yourself.' : 'No bio yet.') + '</span>'}</p></div>${mine ? `<button class="editbtn" onclick="toggleEdit()">${ic('pencil', 14)} Edit profile</button>` : ''}</div>
+  show(`<div class="wrap prof" style="--pc:${p.color}"><div class="card pcard"><div class="pbanner b-${p.banner}" id="pban"></div><div class="phead"><div id="pav">${avatar(p.avatar, p.color, 96, avo(p))}</div><div class="pinfo"><h1>${esc(p.username)}</h1><div class="rankline">${rpill(p.rank, p.rankIdx)}<span class="dim">${p.xp} XP${nxt ? ' · ' + (nxt[1] - p.xp) + ' XP to ' + nxt[0] : ''}</span></div><p class="bio" id="pbio">${p.bio ? esc(p.bio) : '<span class="dim">' + (mine ? 'No bio yet. Say something about yourself.' : 'No bio yet.') + '</span>'}</p></div>${mine ? `<button class="editbtn" onclick="toggleEdit()">${ic('pencil', 14)} Edit profile</button>` : ''}</div>
   <div class="pstats"><div><b>${p.position ? '#' + p.position : '-'}</b><span>leaderboard</span></div><div><b>${p.streak}</b><span>day streak</span></div><div><b>${p.blocks.js + p.blocks.py}</b><span>blocks cleared</span></div><div><b>${p.xpByLang.js}</b><span>JS XP</span></div><div><b>${p.xpByLang.py}</b><span>Python XP</span></div></div></div>
-  ${mine ? `<div class="card editor2" id="ed" hidden><h2>Customize</h2><label>avatar</label><div class="avgrid" id="avg">${AVATARS.map(a => `<button type="button" class="avb" data-a="${a}" onclick="pickAv('${a}')">${ic(a, 26)}</button>`).join('')}</div><label>color</label><div class="colrow" id="cols">${COLORS.map(c => `<button type="button" class="sw" data-c="${c}" style="background:${c}" onclick="pickCol('${c}')" aria-label="color"></button>`).join('')}</div><label>bio <span class="dim sm" id="bcount"></span></label><textarea id="bioin" maxlength="140" rows="3" placeholder="Tell people about yourself (140 characters)"></textarea><p class="err" id="perr"></p><div class="row"><button class="primary" id="psave" onclick="saveProfile()">Save profile</button><button onclick="toggleEdit()">Cancel</button></div></div>` : ''}
+  ${mine ? `<div class="card editor2" id="ed" hidden><h2>Customize</h2><label>avatar</label><div class="tabs2" id="avt"><button type="button" data-t="icons" onclick="avTab('icons')">Icons</button><button type="button" data-t="pixel" onclick="avTab('pixel')">Pixel</button><button type="button" data-t="pic" onclick="avTab('pic')">Picture</button></div><div class="avgrid" id="avg"></div><label>color</label><div class="colrow" id="cols">${COLORS.map(c => `<button type="button" class="sw" data-c="${c}" style="background:${c}" onclick="pickCol('${c}')" aria-label="color"></button>`).join('')}</div><label>banner theme</label><div class="banrow" id="bans">${BANNERS.map(b => `<button type="button" class="ban b-${b}" data-b="${b}" onclick="pickBan('${b}')"><span>${b}</span></button>`).join('')}</div><label>avatar shape</label><div class="row" id="shp"><button type="button" data-s="squircle" onclick="pickShape('squircle')">Rounded</button><button type="button" data-s="circle" onclick="pickShape('circle')">Circle</button></div><label>bio <span class="dim sm" id="bcount"></span></label><textarea id="bioin" maxlength="140" rows="3" placeholder="Tell people about yourself (140 characters)"></textarea><p class="err" id="perr"></p><div class="row"><button class="primary" id="psave" onclick="saveProfile()">Save profile</button><button onclick="toggleEdit()">Cancel</button></div></div>` : ''}
   <p><a href="#/board" class="btn">${ic('trophy', 14)} Leaderboard</a></p></div>`, 'profile');
 }
 function toggleEdit() {
   const ed = $('#ed'); if (!ed) return; ed.hidden = !ed.hidden;
   if (!ed.hidden) { $('#bioin').value = S.edit.bio || ''; $('#bioin').oninput = () => { S.edit.bio = $('#bioin').value; $('#bcount').textContent = S.edit.bio.length + '/140'; $('#pbio').textContent = S.edit.bio || ''; }; $('#bioin').oninput(); markEdit(); ed.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
 }
-function markEdit() { document.querySelectorAll('.avb').forEach(b => b.classList.toggle('on', b.dataset.a === S.edit.avatar)); document.querySelectorAll('.sw').forEach(b => b.classList.toggle('on', b.dataset.c === S.edit.color)); $('#pav').innerHTML = avatar(S.edit.avatar, S.edit.color, 96); $('.prof').style.setProperty('--pc', S.edit.color); }
+function avTab(t) { S.edit.tab = t; markEdit(); }
+function markEdit() {
+  const e = S.edit, g = $('#avg'); if (!g) return;
+  document.querySelectorAll('#avt button').forEach(b => b.classList.toggle('on', b.dataset.t === e.tab));
+  if (e.tab === 'icons') g.innerHTML = AVATARS.map(a => `<button type="button" class="avb ${e.avatar === a ? 'on' : ''}" onclick="pickAv('${a}')">${ic(a, 26)}</button>`).join('');
+  else if (e.tab === 'pixel') g.innerHTML = PIXELS.map(a => `<button type="button" class="avb ${e.avatar === a ? 'on' : ''}" onclick="pickAv('${a}')">${pixSvg(a, 30)}</button>`).join('');
+  else g.innerHTML = `<div class="upl"><div class="upv">${e.picv ? avatar('pic', e.color, 72, { u: e.username, v: e.picv, sh: e.shape }) : '<span class="dim sm">No picture yet</span>'}</div><div><p class="dim sm">JPEG, PNG, WebP or GIF, up to 5 MB. It is cropped square and shrunk to 256 px.</p><input type="file" id="pfile" accept="image/jpeg,image/png,image/webp,image/gif" hidden onchange="uploadPic(this)"><div class="row"><button type="button" class="primary" onclick="$('#pfile').click()">${ic('upload', 14)} Choose picture</button>${e.picv ? `<button type="button" onclick="delPic()">${ic('trash', 14)} Remove</button>` : ''}</div></div></div>`;
+  document.querySelectorAll('.sw').forEach(b => b.classList.toggle('on', b.dataset.c === e.color));
+  document.querySelectorAll('.ban').forEach(b => b.classList.toggle('on', b.dataset.b === e.banner));
+  document.querySelectorAll('#shp button').forEach(b => b.classList.toggle('on', b.dataset.s === e.shape));
+  $('#pav').innerHTML = avatar(e.avatar, e.color, 96, { u: e.username, v: e.picv, sh: e.shape });
+  $('#pban').className = 'pbanner b-' + e.banner;
+  $('.prof').style.setProperty('--pc', e.color);
+}
 function pickAv(a) { S.edit.avatar = a; markEdit(); }
 function pickCol(c) { S.edit.color = c; markEdit(); }
+function pickBan(b) { S.edit.banner = b; markEdit(); }
+function pickShape(x) { S.edit.shape = x; markEdit(); }
+function readPic(file) {
+  return new Promise((ok, no) => {
+    const u = URL.createObjectURL(file), im = new Image();
+    im.onerror = () => { URL.revokeObjectURL(u); no(new Error('That file is not a readable picture.')); };
+    im.onload = () => {
+      URL.revokeObjectURL(u);
+      const m = Math.min(im.width, im.height), c = document.createElement('canvas'); c.width = c.height = 256;
+      const x = c.getContext('2d'); x.fillStyle = '#0b0f13'; x.fillRect(0, 0, 256, 256); x.drawImage(im, (im.width - m) / 2, (im.height - m) / 2, m, m, 0, 0, 256, 256);
+      let q = .88;
+      const go = () => c.toBlob(b => {
+        if (!b) return no(new Error('Could not process that picture.'));
+        if (b.size > 48000 && q > .3) { q -= .12; return go(); }
+        if (b.size > 48000) return no(new Error('Picture is too detailed. Try another one.'));
+        const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.readAsDataURL(b);
+      }, 'image/jpeg', q);
+      go();
+    };
+    im.src = u;
+  });
+}
+async function uploadPic(inp) {
+  const f = inp.files && inp.files[0]; inp.value = ''; if (!f) return; $('#perr').textContent = '';
+  if (!/^image\/(jpeg|png|webp|gif)$/.test(f.type)) return void ($('#perr').textContent = 'Only JPEG, PNG, WebP or GIF pictures.');
+  if (f.size > 5 * 1024 * 1024) return void ($('#perr').textContent = 'That file is over 5 MB.');
+  try {
+    const data = await readPic(f), r = await api('/avatar', { method: 'POST', body: JSON.stringify({ data }) });
+    S.edit.picv = r.picv; S.edit.avatar = 'pic'; markEdit(); toast('Picture uploaded. Press Save profile to keep your look.');
+  } catch (e) { if (e.status === 401) return logout(true); $('#perr').textContent = e.message; }
+}
+async function delPic() {
+  try { await api('/avatar', { method: 'DELETE' }); S.edit.picv = null; if (S.edit.avatar === 'pic') S.edit.avatar = 'terminal'; markEdit(); toast('Picture removed'); }
+  catch (e) { $('#perr').textContent = e.message; }
+}
 async function saveProfile() {
-  const b = $('#psave'); b.disabled = true; b.textContent = 'Saving...'; $('#perr').textContent = '';
-  try { const r = await api('/profile', { method: 'PUT', body: JSON.stringify({ avatar: S.edit.avatar, color: S.edit.color, bio: S.edit.bio }) }); S.me = r; toast('Profile saved'); profileView(S.user); }
-  catch (e) { if (e.status === 401) return logout(true); $('#perr').textContent = e.message; b.disabled = false; b.textContent = 'Save profile'; }
+  const b = $('#psave'), e = S.edit; b.disabled = true; b.textContent = 'Saving...'; $('#perr').textContent = '';
+  try { await api('/profile', { method: 'PUT', body: JSON.stringify({ avatar: e.avatar, color: e.color, bio: e.bio, banner: e.banner, shape: e.shape }) }); await loadMe(); toast('Profile saved'); profileView(S.user); }
+  catch (er) { if (er.status === 401) return logout(true); $('#perr').textContent = er.message; b.disabled = false; b.textContent = 'Save profile'; }
 }
 
 /* ---------- map ---------- */
@@ -222,7 +271,7 @@ async function boardView() {
   try { rows = (await api('/leaderboard?lang=' + tab)).rows; } catch (e) { err = e.message; }
   if (S.view !== 'board') return;
   $('#board').innerHTML = `<h1>Leaderboard</h1><div class="tabs">${['all', ...Object.keys(LANGS)].map(k => `<button class="tab ${k === tab ? 'on' : ''}" onclick="S.boardLang='${k}';boardView()">${k === 'all' ? 'All' : LANGS[k]}</button>`).join('')}</div>
-  ${err ? `<div class="card errcard"><p class="err">${esc(err)}</p><button onclick="boardView()">Retry</button></div>` : `<div class="card board"><table>${rows.map((r, i) => `<tr class="${r.username === S.user ? 'me' : ''}" style="--d:${i * 40}ms"><td class="pos">${i < 3 ? `<span class="medal m${i}">${ic('medal', 22)}</span>` : i + 1}</td><td><a class="pl" href="#/u/${esc(r.username)}">${avatar(r.avatar, r.color, 32)}<b>${esc(r.username)}</b></a> ${rpill(r.rank, r.rankIdx)}${r.username === S.user ? ' <span class="you">you</span>' : ''}</td><td class="xr">${r.xp} XP</td></tr>`).join('') || '<tr><td colspan=3 class="dim">No scores yet. Be first.</td></tr>'}</table></div>`}
+  ${err ? `<div class="card errcard"><p class="err">${esc(err)}</p><button onclick="boardView()">Retry</button></div>` : `<div class="card board"><table>${rows.map((r, i) => `<tr class="${r.username === S.user ? 'me' : ''}" style="--d:${i * 40}ms"><td class="pos">${i < 3 ? `<span class="medal m${i}">${ic('medal', 22)}</span>` : i + 1}</td><td><a class="pl" href="#/u/${esc(r.username)}">${avatar(r.avatar, r.color, 32, avo(r))}<b>${esc(r.username)}</b></a> ${rpill(r.rank, r.rankIdx)}${r.username === S.user ? ' <span class="you">you</span>' : ''}</td><td class="xr">${r.xp} XP</td></tr>`).join('') || '<tr><td colspan=3 class="dim">No scores yet. Be first.</td></tr>'}</table></div>`}
   <p class="dim sm">XP is calculated by the server from finished steps.</p>`;
 }
 

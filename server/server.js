@@ -21,10 +21,10 @@ function limited(ip) {
   a.push(now); hits.set(ip, a); return a.length > 20;
 }
 function send(res, code, obj) {
-  res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'access-control-allow-origin': ORIGIN, 'access-control-allow-headers': 'content-type,authorization', 'access-control-allow-methods': 'GET,POST,PUT,OPTIONS' });
+  res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'access-control-allow-origin': ORIGIN, 'access-control-allow-headers': 'content-type,authorization', 'access-control-allow-methods': 'GET,POST,PUT,DELETE,OPTIONS' });
   res.end(JSON.stringify(obj));
 }
-const body = req => new Promise((ok, no) => { let d = ''; req.on('data', c => { d += c; if (d.length > 50000) { req.destroy(); no(); } }); req.on('end', () => { try { ok(JSON.parse(d || '{}')); } catch { ok({}); } }); });
+const body = (req, max = 50000) => new Promise((ok, no) => { let d = ''; req.on('data', c => { d += c; if (d.length > max) { req.destroy(); no(); } }); req.on('end', () => { try { ok(JSON.parse(d || '{}')); } catch { ok({}); } }); });
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json' };
 
 async function api(req, res, url) {
@@ -52,8 +52,8 @@ async function api(req, res, url) {
     const rows = (await store.allProgress()).map(p => {
       const done = B.clean((p.data || {}).done);
       const xp = lang && lang !== 'all' ? B.xpFor(done, lang) : B.LANGS.reduce((s, l) => s + B.xpFor(done, l), 0);
-      const pr = B.cleanProfile((p.data || {}).profile), tot = B.totalXp(done);
-      return { username: p.username, xp, rank: B.RANKS[B.rankIdx(tot)][0], rankIdx: B.rankIdx(tot), avatar: pr.avatar, color: pr.color };
+      const pr = B.pubProfile(p.data), tot = B.totalXp(done);
+      return { username: p.username, xp, rank: B.RANKS[B.rankIdx(tot)][0], rankIdx: B.rankIdx(tot), avatar: pr.avatar, color: pr.color, shape: pr.shape, picv: pr.picv };
     }).filter(x => x.xp > 0).sort((a, b) => b.xp - a.xp).slice(0, 25);
     return send(res, 200, { rows });
   }
@@ -64,7 +64,14 @@ async function api(req, res, url) {
     const d = (await store.getProgress(u.id)) || {}, done = B.clean(d.done), tot = B.totalXp(done);
     const all = (await store.allProgress()).map(p => ({ u: p.username, xp: B.totalXp(B.clean((p.data || {}).done)) })).filter(x => x.xp > 0).sort((a, b) => b.xp - a.xp);
     const pos = all.findIndex(x => x.u === u.username), xpl = {}; B.LANGS.forEach(l => xpl[l] = B.xpFor(done, l));
-    return send(res, 200, { username: u.username, ...B.cleanProfile(d.profile), xp: tot, xpByLang: xpl, rank: B.RANKS[B.rankIdx(tot)][0], rankIdx: B.rankIdx(tot), position: pos < 0 ? null : pos + 1, players: all.length, blocks: B.blocksCleared(done), streak: B.streak(d.act) });
+    return send(res, 200, { username: u.username, ...B.pubProfile(d), xp: tot, xpByLang: xpl, rank: B.RANKS[B.rankIdx(tot)][0], rankIdx: B.rankIdx(tot), position: pos < 0 ? null : pos + 1, players: all.length, blocks: B.blocksCleared(done), streak: B.streak(d.act) });
+  }
+  const am = /^\/api\/avatar\/([A-Za-z0-9_]{3,20})$/.exec(r);
+  if (am && req.method === 'GET') {
+    const u = await store.userByName(am[1]), d = u && await store.getProgress(u.id);
+    if (!d || !d.pic) return send(res, 404, { error: 'No picture.' });
+    res.writeHead(200, { 'content-type': 'image/jpeg', 'x-content-type-options': 'nosniff', 'cache-control': 'public, max-age=31536000, immutable', 'cross-origin-resource-policy': 'cross-origin', 'content-security-policy': "default-src 'none'" });
+    return res.end(Buffer.from(d.pic, 'base64'));
   }
   const m = /^Bearer (.+)$/.exec(req.headers.authorization || '');
   const uid = m && readToken(m[1]);
@@ -85,9 +92,26 @@ async function api(req, res, url) {
   }
   if (r === '/api/profile' && req.method === 'PUT') {
     const cur = (await store.getProgress(uid)) || { done: {}, prefs: {} };
-    const inc = await body(req), prof = B.cleanProfile({ ...cur.profile, ...inc });
+    const inc = await body(req), prof = B.cleanProfile({ ...cur.profile, ...inc }); if (prof.avatar === 'pic' && !cur.pic) prof.avatar = 'terminal';
     await store.saveProgress(uid, { ...cur, profile: prof });
     return send(res, 200, prof);
+  }
+  if (r === '/api/avatar' && req.method === 'POST') {
+    if (limited(ip)) return send(res, 429, { error: 'Too many tries. Wait a minute.' });
+    const inc = await body(req, 90000), b64 = typeof inc.data === 'string' ? inc.data : '';
+    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(b64) || b64.length > 72000) return send(res, 400, { error: 'Picture is too big. Max 50 KB after resize.' });
+    const buf = Buffer.from(b64, 'base64');
+    if (buf.length > 52000 || buf.length < 200) return send(res, 400, { error: 'Picture is too big. Max 50 KB after resize.' });
+    if (!(buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) || !(buf[buf.length - 2] === 0xff && buf[buf.length - 1] === 0xd9)) return send(res, 400, { error: 'Only JPEG, PNG, WebP or GIF pictures are accepted.' });
+    const cur = (await store.getProgress(uid)) || { done: {}, prefs: {} }, v = Date.now().toString(36);
+    await store.saveProgress(uid, { ...cur, pic: buf.toString('base64'), picv: v, profile: B.cleanProfile({ ...cur.profile, avatar: 'pic' }) });
+    return send(res, 200, { picv: v });
+  }
+  if (r === '/api/avatar' && req.method === 'DELETE') {
+    const cur = (await store.getProgress(uid)) || { done: {}, prefs: {} }, prof = B.cleanProfile(cur.profile);
+    const { pic, picv, ...rest } = cur;
+    await store.saveProgress(uid, { ...rest, profile: { ...prof, avatar: prof.avatar === 'pic' ? 'terminal' : prof.avatar } });
+    return send(res, 200, { ok: true });
   }
   if (r === '/api/dashboard') {
     const cur = (await store.getProgress(uid)) || { done: {}, prefs: {} };
@@ -96,7 +120,7 @@ async function api(req, res, url) {
     const xp = {}; B.LANGS.forEach(l => xp[l] = B.xpFor(done, l));
     const total = B.LANGS.reduce((s, l) => s + xp[l], 0);
     const pos = all.findIndex(x => x.u === user.username);
-    return send(res, 200, { username: user.username, xp, total, position: pos < 0 ? null : pos + 1, players: all.length, profile: B.cleanProfile(cur.profile), streak: B.streak(cur.act), recent: (cur.act || []).slice(-8).reverse(), done, prefs: cur.prefs || {} });
+    return send(res, 200, { username: user.username, xp, total, position: pos < 0 ? null : pos + 1, players: all.length, profile: B.pubProfile(cur), streak: B.streak(cur.act), recent: (cur.act || []).slice(-8).reverse(), done, prefs: cur.prefs || {} });
   }
   send(res, 404, { error: 'Not found.' });
 }

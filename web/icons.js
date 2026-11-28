@@ -28,8 +28,34 @@ const IC = {
   chip: '<rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/>',
   crown: '<path d="M3 18h18M3 18L2 7l5 4 5-7 5 7 5-4-1 11"/>',
   planet: '<circle cx="12" cy="12" r="5"/><path d="M19.5 8.5C21.5 6 21.6 4 20.4 3.4c-2-1-6.4 1.6-10 5.8S4.6 18 6.6 19c1 .5 2.7-.2 4.4-1.6M4.5 15.5C2.5 18 2.4 20 3.6 20.6c2 1 6.4-1.6 10-5.8"/>',
+  heart: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.3l7.8-7.8 1-1.1a5.5 5.5 0 0 0 0-7.8z"/>',
+  shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+  bot: '<rect x="4" y="8" width="16" height="12" rx="2"/><path d="M12 8V4M9 14h.01M15 14h.01M2 14h2M20 14h2"/><circle cx="12" cy="3" r="1"/>',
+  coffee: '<path d="M17 8h1a4 4 0 0 1 0 8h-1M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4zM7 2v3M11 2v3"/>',
+  music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+  gamepad: '<rect x="2" y="6" width="20" height="12" rx="4"/><path d="M6 12h4M8 10v4M15 13h.01M18 11h.01"/>',
+  sword: '<path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/>',
+  wand: '<path d="M15 4V2M15 16v-2M8 9h2M20 9h2M17.8 11.8L19 13M15 9h.01M17.8 6.2L19 5M3 21l9-9M12.2 6.2L11 5"/>',
+  gem: '<path d="M6 3h12l4 6-10 13L2 9z"/><path d="M11 3L8 9l4 13 4-13-3-6M2 9h20"/>',
+  leaf: '<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10z"/><path d="M2 22c2-6 5-9 9-11"/>',
+  mountain: '<path d="M8 3l4 8 5-5 5 15H2z"/>',
+  moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+  upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>',
+  trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>',
 };
 const ic = (n, s = 18, cls = '') => `<svg class="ic ${cls}" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n] || ''}</svg>`;
-const AVATARS = ['terminal', 'bolt', 'rocket', 'ghost', 'cube', 'bug', 'flame', 'brackets', 'chip', 'crown', 'planet', 'star'];
-const COLORS = ['#C6F94B', '#46E3FF', '#ffb347', '#ff6b9a', '#b794ff', '#ff6b6b', '#6dffa3', '#e8eef5'];
-const avatar = (a, c, s = 36) => `<span class="av" style="--c:${c || '#C6F94B'};width:${s}px;height:${s}px">${ic(AVATARS.includes(a) ? a : 'terminal', Math.round(s * .55))}</span>`;
+const AVATARS = ['terminal', 'bolt', 'rocket', 'ghost', 'cube', 'bug', 'flame', 'brackets', 'chip', 'crown', 'planet', 'star', 'heart', 'shield', 'bot', 'coffee', 'music', 'gamepad', 'sword', 'wand', 'gem', 'leaf', 'mountain', 'moon'];
+const PIXELS = Array.from({ length: 12 }, (_, i) => 'px' + (i + 1));
+const COLORS = ['#C6F94B', '#46E3FF', '#ffb347', '#ff6b9a', '#b794ff', '#ff6b6b', '#6dffa3', '#e8eef5', '#4b8bff', '#ffe14b', '#ff8a4b', '#2dd4bf'];
+const BANNERS = ['grid', 'aurora', 'sunset', 'ocean', 'matrix', 'mono', 'dots', 'waves'];
+const pixSvg = (k, s) => { let x = (+k.slice(2)) * 2654435761 >>> 0, r = '';
+  const rnd = () => (x = (Math.imul(x, 1664525) + 1013904223) >>> 0) / 4294967296;
+  for (let y = 0; y < 5; y++) for (let c = 0; c < 3; c++) if (rnd() > .45) { r += `<rect x="${c}" y="${y}" width="1" height="1"/>`; if (c < 2) r += `<rect x="${4 - c}" y="${y}" width="1" height="1"/>`; }
+  return `<svg width="${s}" height="${s}" viewBox="-.5 -.5 6 6" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true">${r}</svg>`; };
+// o: {u: username, v: picture version, sh: 'circle'|'squircle'}
+const avatar = (a, c, s = 36, o = {}) => {
+  const sh = o.sh === 'circle' ? ' circ' : '';
+  if (a === 'pic' && o.u && o.v) return `<span class="av pic${sh}" style="--c:${c || '#C6F94B'};width:${s}px;height:${s}px"><img src="${API}/avatar/${encodeURIComponent(o.u)}?v=${encodeURIComponent(o.v)}" alt="" width="${s}" height="${s}" loading="lazy"></span>`;
+  const inner = /^px([1-9]|1[0-2])$/.test(a) ? pixSvg(a, Math.round(s * .58)) : ic(AVATARS.includes(a) ? a : 'terminal', Math.round(s * .55));
+  return `<span class="av${sh}" style="--c:${c || '#C6F94B'};width:${s}px;height:${s}px">${inner}</span>`;
+};
