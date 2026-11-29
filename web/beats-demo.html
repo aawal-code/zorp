@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>zorp · beats engine demo</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="beats.css">
+<style>
+  .dm-top{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .dm-top .brand{font-size:19px}
+  .dm-top .dm-sub{color:var(--dim);font-size:12px}
+  .dm-switch{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
+  .dm-switch button{font-size:12px;padding:4px 10px;border-radius:99px;background:none;color:var(--dim)}
+  .dm-switch button.on{border-color:var(--lime);color:var(--lime)}
+  .dm-wrap{max-width:1040px;margin:0 auto;padding:24px 18px 70px}
+  .dm-log{border-top:1px solid var(--line);margin-top:28px;padding:12px 18px 40px;font-size:12px;color:var(--dim);max-width:1040px;margin-left:auto;margin-right:auto}
+  .dm-log b{color:var(--lime)}
+  .dm-log div{font-size:12px}
+  body.clean .dm-top,body.clean .dm-log{display:none}
+  body.clean .dm-wrap{padding-top:30px}
+  @media(max-width:600px){.dm-wrap{padding:16px 12px 60px}.dm-top{padding:8px 12px}.dm-top .dm-sub{display:none}}
+</style>
+</head>
+<body>
+<div class="dm-top">
+  <span class="brand">zorp<span class="cur"></span></span>
+  <span class="dm-sub">beats engine · piece B</span>
+  <div class="dm-switch" id="sw"></div>
+</div>
+<div class="dm-wrap"><div id="app"></div></div>
+<div class="dm-log"><b>hooks</b><div id="log"><div class="dim">waiting…</div></div></div>
+
+<script src="runner.js"></script>
+<script src="beats.js"></script>
+<script src="content/_example.js"></script>
+<script>
+/* Demo block. Lives only in this page so the demo shows real coaching, bugs and a gate.
+   Content pieces own web/content/*.js; this is the engine's own fixture. */
+BEATS['demo'] = {
+  concept: 'Loops', intro: 'Loops do the boring part for you.',
+  mastery: { pass: 2, of: 3 },
+  beats: [
+    { t: 'predict', title: 'Add it up', say: 'Read the loop before you answer. The total changes every round.',
+      code: { js: 'let total = 0;\nfor (let i = 1; i <= 3; i++) {\n  total += i;\n}\nconsole.log(total);',
+              py: 'total = 0\nfor i in range(1, 4):\n    total += i\nprint(total)' },
+      ask: 'What does this print?', options: { js: ['3', '6', '7'], py: ['3', '6', '7'] }, answer: { js: 1, py: 1 },
+      output: { js: '6', py: '6' }, why: 'The loop runs three times and adds 1, then 2, then 3. That is 6, not 7.',
+      twin: { code: { js: 'let total = 0;\nfor (let i = 1; i <= 4; i++) {\n  total += i;\n}\nconsole.log(total);',
+                      py: 'total = 0\nfor i in range(1, 5):\n    total += i\nprint(total)' },
+              options: { js: ['4', '9', '10'], py: ['4', '9', '10'] }, answer: { js: 2, py: 2 },
+              output: { js: '10', py: '10' }, why: 'Now it adds 1, 2, 3 and 4. One more round, four more on the total.' } },
+
+    { t: 'poke', title: 'Poke the name', say: 'Small change, real difference. Edit the value and run it.',
+      task: 'Make it print Hi Grace.', start: { js: 'let name = "Ada";\nconsole.log("Hi " + name);', py: 'name = "Ada"\nprint("Hi " + name)' },
+      goal: { js: '// goal: prints Hi Grace', py: '# goal: prints Hi Grace' }, checks: [{ out: 'Hi Grace' }],
+      ref: { js: 'let name = "Grace";\nconsole.log("Hi " + name);', py: 'name = "Grace"\nprint("Hi " + name)' },
+      badTry: { js: 'let name = "Ada";\nconsole.log("Hi " + name);', py: 'name = "Ada"\nprint("Hi " + name)' },
+      coach: [
+        { match: { js: '"Ada"', py: '"Ada"' }, line: 'match', say: 'still Ada, change the value', kind: 'hint' },
+        { missing: { js: 'console\\.log', py: 'print' }, line: 'last', say: 'it has to print something', kind: 'warn' },
+        { match: { js: 'name\\s*=\\s*"Grace"', py: 'name\\s*=\\s*"Grace"' }, line: 'match', say: 'that looks right, run it', kind: 'ok' }
+      ] },
+
+    { t: 'fix', title: 'Fix the total', say: 'It should print 3. Right now it prints the wrong thing.',
+      task: 'This should print 3 but it does not. Fix the last line.',
+      broken: { js: 'let total = 0;\nfor (let i = 0; i <= 2; i++) {\n  total = total + i;\n}\nconsole.log(i);',
+                py: 'total = 0\nfor i in range(3):\n    total = total + i\nprint(i)' },
+      bugs: [{ line: { js: 5, py: 5 }, say: 'i is the loop counter, not the total', fix: { js: 'console.log(total);', py: 'print(total)' } }],
+      checks: [{ out: '3' }],
+      ref: { js: 'let total = 0;\nfor (let i = 0; i <= 2; i++) {\n  total = total + i;\n}\nconsole.log(total);',
+             py: 'total = 0\nfor i in range(3):\n    total = total + i\nprint(total)' },
+      hints: ['Look at what gets printed, not how the total is added.', 'Line 5 prints the counter, which is not the total.', 'Print total instead of i.'] },
+
+    { t: 'build', title: 'Build the counter', say: 'Three steps, one small program. Each step is checked on its own.',
+      goal: 'Count how many of [4, 7, 10, 13] are even, then print the count.',
+      steps: [
+        { say: 'Make the list and a counter at zero.', add: { js: 'let nums = ____;\nlet evens = 0;', py: 'nums = ____\nevens = 0' },
+          checks: [{ expr: { js: 'nums.join(",")', py: '",".join(map(str, nums))' }, expect: '4,7,10,13' }, { expr: { js: 'evens', py: 'evens' }, expect: 0 }],
+          ref: { js: 'let nums = [4, 7, 10, 13];\nlet evens = 0;', py: 'nums = [4, 7, 10, 13]\nevens = 0' },
+          coach: [{ match: { js: 'let nums = ____', py: 'nums = ____' }, line: 'match', say: 'the blank is the list itself', kind: 'hint' },
+                  { missing: { js: '\\[', py: '\\[' }, line: 1, say: 'a list needs square brackets', kind: 'warn' }] },
+        { say: 'Loop over the numbers and count the even ones.', add: { js: 'for (const n of nums) {\n  if (n % 2 === 0) {\n    ____\n  }\n}', py: 'for n in nums:\n    if n % 2 == 0:\n        ____' },
+          checks: [{ expr: { js: 'evens', py: 'evens' }, expect: 2 }],
+          ref: { js: 'let nums = [4, 7, 10, 13];\nlet evens = 0;\n\nfor (const n of nums) {\n  if (n % 2 === 0) {\n    evens++;\n  }\n}',
+                 py: 'nums = [4, 7, 10, 13]\nevens = 0\n\nfor n in nums:\n    if n % 2 == 0:\n        evens += 1' },
+          coach: [{ match: { js: 'if \\(n % 2 === 0\\) \\{\\s*$', py: 'if n % 2 == 0:\\s*$' }, line: 'match', say: 'now add one to evens inside', kind: 'hint' },
+                  { missing: { js: 'evens', py: 'evens' }, line: 'last', say: 'the counter never changes', kind: 'warn' }] },
+        { say: 'Print the count.', add: { js: 'console.log(evens);', py: 'print(evens)' }, checks: [{ out: '2' }],
+          ref: { js: 'let nums = [4, 7, 10, 13];\nlet evens = 0;\n\nfor (const n of nums) {\n  if (n % 2 === 0) {\n    evens++;\n  }\n}\n\nconsole.log(evens);',
+                 py: 'nums = [4, 7, 10, 13]\nevens = 0\n\nfor n in nums:\n    if n % 2 == 0:\n        evens += 1\n\nprint(evens)' },
+          coach: [{ match: { js: '____', py: '____' }, line: 'match', say: 'print the counter, not the list', kind: 'hint' }] }
+      ] },
+
+    { t: 'mastery', title: 'Mastery gate', say: 'Three new problems, no repeats. Two of three on the first try is a pass.',
+      tasks: [
+        { prompt: 'Write {fn}(xs) that adds every number in a list.', fn: { js: 'sumAll', py: 'sum_all' }, back: 3,
+          checks: [{ expr: { js: 'sumAll([1, 2, 3])', py: 'sum_all([1, 2, 3])' }, expect: 6 },
+                   { expr: { js: 'sumAll([])', py: 'sum_all([])' }, expect: 0 },
+                   { expr: { js: 'sumAll([5])', py: 'sum_all([5])' }, expect: 5 },
+                   { expr: { js: 'sumAll([-2, 2])', py: 'sum_all([-2, 2])' }, expect: 0 }],
+          ref: { js: 'function sumAll(xs) {\n  let t = 0;\n  for (const x of xs) t += x;\n  return t;\n}', py: 'def sum_all(xs):\n    t = 0\n    for x in xs:\n        t += x\n    return t' },
+          hints: ['Start the total at 0 and add each number.'],
+          badTry: { js: 'function sumAll(xs) {\n  return xs;\n}', py: 'def sum_all(xs):\n    return xs' } },
+        { prompt: 'Write {fn}(n) that returns a list counting down from n to 1.', fn: { js: 'countDown', py: 'count_down' }, back: 3,
+          checks: [{ expr: { js: 'countDown(3).join("")', py: '"-".join(map(str, count_down(3)))' }, expect: '321' },
+                   { expr: { js: 'countDown(1).length', py: 'len(count_down(1))' }, expect: 1 },
+                   { expr: { js: 'countDown(0).length', py: 'len(count_down(0))' }, expect: 0 },
+                   { expr: { js: 'countDown(4)[0]', py: 'count_down(4)[0]' }, expect: 4 }],
+          ref: { js: 'function countDown(n) {\n  const out = [];\n  for (let i = n; i >= 1; i--) out.push(i);\n  return out;\n}', py: 'def count_down(n):\n    out = []\n    for i in range(n, 0, -1):\n        out.append(i)\n    return out' },
+          hints: ['Collect into a list, then return it.'],
+          badTry: { js: 'function countDown(n) {\n  return [n];\n}', py: 'def count_down(n):\n    return [n]' } },
+        { prompt: 'Write {fn}(word, n) that returns word repeated n times.', fn: { js: 'repeat', py: 'repeat' }, back: 2,
+          checks: [{ expr: { js: 'repeat("ab", 3)', py: 'repeat("ab", 3)' }, expect: 'ababab' },
+                   { expr: { js: 'repeat("x", 0)', py: 'repeat("x", 0)' }, expect: '' },
+                   { expr: { js: 'repeat("z", 1)', py: 'repeat("z", 1)' }, expect: 'z' },
+                   { expr: { js: 'repeat("go", 2)', py: 'repeat("go", 2)' }, expect: 'gogo' }],
+          ref: { js: 'function repeat(word, n) {\n  let out = "";\n  for (let i = 0; i < n; i++) out += word;\n  return out;\n}', py: 'def repeat(word, n):\n    out = ""\n    for i in range(n):\n        out += word\n    return out' },
+          hints: ['Build a string, one word at a time.'],
+          badTry: { js: 'function repeat(word, n) {\n  return word;\n}', py: 'def repeat(word, n):\n    return word' } }
+      ] }
+  ]
+};
+</script>
+<script>
+(function () {
+  var params = new URLSearchParams(location.search);
+  var lang = params.get('lang') === 'py' ? 'py' : 'js';
+  var blockId = params.get('block') || 'demo';
+  if (params.get('clean') === '1') document.body.classList.add('clean');
+  var app = document.getElementById('app'), logEl = document.getElementById('log');
+  var at = function (o) { return o && typeof o === 'object' && !Array.isArray(o) && (lang in o) ? o[lang] : o; };
+  var first = true;
+  function log(m) {
+    if (first) { logEl.innerHTML = ''; first = false; }
+    logEl.insertAdjacentHTML('afterbegin', '<div>' + m + '</div>');
+  }
+  var ctrl = Beats.open(app, blockId, lang, {
+    onBeatDone: function (i) { log('onBeatDone(' + i + ')'); },
+    onMastery: function (r) { log('onMastery(' + JSON.stringify(r) + ')'); },
+    markDone: function (s) { log('markDone("' + s + '")'); }
+  });
+  var beats = BEATS[blockId].beats;
+
+  function cur() { return beats[ctrl.state.i]; }
+  function beatEl() { return app.querySelector('.beats'); }
+  function click(sel, n) {
+    var els = beatEl().querySelectorAll(sel);
+    var el = els[n || 0];
+    if (!el) { log('miss ' + sel); return false; }
+    el.click(); return true;
+  }
+  function type(code) {
+    var ta = app.querySelector('.beats-ed-ta');
+    if (!ta) { log('no editor'); return false; }
+    ta.value = code;
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  }
+  function refFor() {
+    var b = cur(), st = ctrl.state;
+    if (b.t === 'build') return at(b.steps[st.build[st.i].step].ref);
+    if (b.t === 'mastery') return at(b.tasks[st.mastery.task].ref);
+    return at(b.ref);
+  }
+  function badFor() {
+    var b = cur(), st = ctrl.state;
+    if (b.t === 'mastery') return at(b.tasks[st.mastery.task].badTry);
+    return at(b.badTry) || at(b.broken) || at(b.start) || '';
+  }
+  function pickOpt(kind, which) {
+    var b = cur();
+    if (b.t !== 'predict') return false;
+    var q = kind === 'twin' ? b.twin : b;
+    var ans = at(q.answer);
+    var n = which === 'right' ? ans : (ans === 0 ? 1 : 0);
+    return click('.beats-opts[data-role="' + (kind === 'twin' ? 'twin' : 'opts') + '"] .beats-opt', n);
+  }
+  var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+  var steps = {
+    wrong: function () { return pickOpt('q', 'wrong'); },
+    right: function () { return pickOpt('q', 'right'); },
+    twinwrong: function () { return pickOpt('twin', 'wrong'); },
+    twinright: function () { return pickOpt('twin', 'right'); },
+    coach: function () { return type(badFor()); },
+    solve: function () { return type(refFor()); },
+    check: function () { return click('[data-act="check"]'); },
+    run: function () { return click('[data-act="run"]'); },
+    hint: function () { return click('[data-act="hint"]'); },
+    peek: function () { return click('[data-act="peek"]'); },
+    next: function () { return click('[data-act="next"]'); },
+    route: function () { return click('[data-act="route"]'); },
+    again: function () { return click('[data-act="again"]'); },
+    close: function () { return click('[data-act="close"]'); },
+    goto: function (n) { ctrl.goto(+n); }
+  };
+  window.DEMO = {
+    ctrl: ctrl, log: log, lang: lang, blockId: blockId,
+    async act(str) {
+      var parts = String(str || '').split(',').filter(Boolean);
+      for (var i = 0; i < parts.length; i++) {
+        var p = parts[i].split(':');
+        if (steps[p[0]]) steps[p[0]](p[1]);
+        await sleep(p[0] === 'check' ? 700 : 320);
+      }
+      log('act(' + str + ') done');
+    }
+  };
+  // manual switcher
+  var sw = document.getElementById('sw');
+  beats.forEach(function (b, i) {
+    var btn = document.createElement('button');
+    btn.textContent = (i + 1) + ' ' + b.t;
+    btn.onclick = function () { ctrl.goto(i); log('goto(' + i + ')'); Array.prototype.forEach.call(sw.children, function (c) { c.classList.remove('on'); }); btn.classList.add('on'); };
+    if (i === 0) btn.classList.add('on');
+    sw.appendChild(btn);
+  });
+  var a = params.get('act');
+  if (a) setTimeout(function () { window.DEMO.act(a); }, 260);
+})();
+</script>
+</body>
+</html>
