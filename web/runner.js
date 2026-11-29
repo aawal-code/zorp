@@ -19,6 +19,9 @@ const Runner = (() => {
   }
   return {
     run: (lang, code, exprs = []) => call({ lang, code, exprs }, lang === 'py' ? 8000 : 4000),
+    // Line-level trace: {steps:[{line,vars,out}], truncated, error?, fallback?}
+    trace: (lang, code, entryCall) => call({ lang, code, trace: true, entry: entryCall || null, max: 300 }, lang === 'py' ? 20000 : 6000)
+      .then(r => (r.timeout ? { steps: [], truncated: false, out: '', error: r.error } : r)),
     warm: lang => call({ lang, warm: true }, 60000),
   };
 })();
