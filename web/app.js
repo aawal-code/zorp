@@ -106,16 +106,26 @@ function bottomNav() {
 /* ---------- auth ---------- */
 function authView() {
   const login = authMode === 'login';
-  return `<canvas id="rain" class="authrain"></canvas><div class="center authc"><div class="card glass"><img src="logo-tile.svg" class="alogo" alt=""><h1>${login ? 'Welcome back' : 'Create your account'}</h1>
-  <p class="dim">${login ? 'Log in to pick up where you stopped.' : 'Free forever. Your progress follows you to every device.'}</p>
-  <label>username</label><input id="u" autocomplete="username" maxlength="20" autocapitalize="off" spellcheck="false">
-  <label>password</label><input id="p" type="password" autocomplete="${login ? 'current-password' : 'new-password'}">
+  const code = (n, t, c) => `<div class="az-line" style="--d:${n}"><i class="az-n">${n}</i><span class="az-t">${t}</span>${c ? `<em class="az-c">${c}</em>` : ''}<b class="az-ok">${ic('check', 14)}</b></div>`;
+  return `<div class="az"><aside class="az-l" aria-hidden="true"><div class="az-glow g1"></div><div class="az-glow g2"></div>
+  <a class="az-brand" href="#/"><img src="logo-lockup.svg" alt="zorp" style="height:40px"></a>
+  <div class="az-hero"><h2>Learn to code by <span>doing it</span>.</h2><p>Short lessons, real code, instant feedback. From zero to job-ready in JavaScript and Python.</p></div>
+  <div class="az-stage"><div class="az-win"><div class="az-bar"><i></i><i></i><i></i><span>loops.py</span></div>
+  <div class="az-code">${code(1, '<u>for</u> i <u>in</u> range(3):', '')}${code(2, '&nbsp;&nbsp;&nbsp;&nbsp;print(i)', '# prints 0, 1, 2')}${code(3, 'total = <u>sum</u>(range(<s>1</s>, <s>4</s>))', '# 6')}</div>
+  <div class="az-out">&gt; 0 1 2</div></div>
+  <div class="az-chip c1">+40 XP</div><div class="az-chip c2">Block 6 cleared</div></div>
+  <div class="az-proof"><div><b>16</b><span>blocks</span></div><div><b>2</b><span>languages</span></div><div><b>Free</b><span>forever</span></div></div></aside>
+  <section class="az-r"><a class="az-back" href="#/">${ic('back', 16)} Back</a>
+  <div class="az-form"><img src="logo-tile.svg" class="az-tile" alt=""><h1>${login ? 'Welcome back' : 'Create your account'}</h1>
+  <p class="az-sub">${login ? 'Log in to pick up where you stopped.' : 'Free forever. Your progress follows you to every device.'}</p>
+  <label for="u">Username</label><input id="u" autocomplete="username" maxlength="20" autocapitalize="off" spellcheck="false" placeholder="your_name">
+  <label for="p">Password</label><input id="p" type="password" autocomplete="${login ? 'current-password' : 'new-password'}" placeholder="${login ? 'Your password' : 'At least 6 characters'}">
   ${login ? '' : '<p class="dim sm">3-20 letters, numbers or _. Password at least 6 characters.</p>'}
   <p class="err" id="aerr" role="alert"></p>
   <button class="primary wide" id="abtn" onclick="submitAuth()">${login ? 'Log in' : 'Sign up and play'}</button>
-  <p class="swap">${login ? 'New here?' : 'Have an account?'} <a href="#/${login ? 'signup' : 'login'}">${login ? 'Create an account' : 'Log in'}</a></p></div></div>`;
+  <p class="swap">${login ? 'New here?' : 'Have an account?'} <a href="#/${login ? 'signup' : 'login'}">${login ? 'Create an account' : 'Log in'}</a></p></div></section></div>`;
 }
-function bindAuth() { $('#p').addEventListener('keydown', e => { if (e.key === 'Enter') submitAuth(); }); $('#u').addEventListener('keydown', e => { if (e.key === 'Enter') $('#p').focus(); }); startRain($('#rain')); $('#u').focus(); }
+function bindAuth() { $('#p').addEventListener('keydown', e => { if (e.key === 'Enter') submitAuth(); }); $('#u').addEventListener('keydown', e => { if (e.key === 'Enter') $('#p').focus(); }); $('#u').focus(); }
 async function submitAuth() {
   const username = $('#u').value.trim(), password = $('#p').value;
   if (!username || !password) { $('#aerr').textContent = 'Enter a username and a password.'; return; }
@@ -126,7 +136,7 @@ async function submitAuth() {
     S.token = r.token; S.user = r.username; localStorage.zorpToken = r.token; localStorage.zorpUser = r.username;
     await loadAfterLogin();
     const to = S.next && PROTECTED.test(S.next) ? S.next : '/dashboard'; S.next = null; location.hash = '#' + to; if ((location.hash.slice(1)) === to) route();
-  } catch (e) { $('#aerr').textContent = e.message; b.disabled = false; b.textContent = authMode === 'login' ? 'Log in' : 'Sign up and play'; $('#abtn').closest('.card').classList.remove('shake'); void $('#abtn').offsetWidth; $('#abtn').closest('.card').classList.add('shake'); }
+  } catch (e) { $('#aerr').textContent = e.message; b.disabled = false; b.textContent = authMode === 'login' ? 'Log in' : 'Sign up and play'; const fm = $('.az-form'); fm.classList.remove('shake'); void fm.offsetWidth; fm.classList.add('shake'); }
 }
 async function loadAfterLogin() {
   const local = JSON.parse(localStorage[key()] || '{}');
@@ -409,15 +419,15 @@ function blockView() {
   let left = '', n = 1, i = S.idx, actions = '';
   if (S.stage === 'lesson') {
     const sc = b.lesson[S.idx]; n = b.lesson.length;
-    left = `<div class="kick">Lesson · screen ${S.idx + 1} of ${n}</div><h2>${esc(sc.title)}</h2><p>${sc.body}</p><p class="dim sm">Press Run, then change the code and run it again.</p>`;
+    left = `<div class="kick">Lesson · screen ${S.idx + 1} of ${n}</div><h2>${esc(sc.title)}</h2><p>${pyN(sc.body)}</p><p class="dim sm">Press Run, then change the code and run it again.</p>`;
     actions = `<button class="primary" onclick="run()">${ic('play', 14)} Run</button><button onclick="resetCode()">${ic('reset', 14)} Reset</button><div class="sp"></div>${S.idx > 0 ? `<button onclick="step(-1)">Back</button>` : ''}<button class="primary" onclick="step(1)">${S.idx === n - 1 ? 'Finish lesson' : 'Next'}</button>`;
   } else if (S.stage === 'guided') {
     const g = b.guided[S.idx]; n = b.guided.length;
-    left = `<div class="kick">Guided build · step ${S.idx + 1} of ${n}</div><h2>${esc(g.title)}</h2><p>${g.text}</p>${hintHtml(g.hints)}<p><button onclick="hint(${g.hints.length})" ${S.hints >= g.hints.length ? 'disabled' : ''}>${ic('bulb', 14)} Hint ${S.hints}/${g.hints.length}</button></p>`;
+    left = `<div class="kick">Guided build · step ${S.idx + 1} of ${n}</div><h2>${esc(g.title)}</h2><p>${pyN(g.text)}</p>${hintHtml(g.hints)}<p><button onclick="hint(${g.hints.length})" ${S.hints >= g.hints.length ? 'disabled' : ''}>${ic('bulb', 14)} Hint ${S.hints}/${g.hints.length}</button></p>`;
     actions = `<button class="primary" onclick="check()">${ic('check', 14)} Check</button><button onclick="run()">${ic('play', 14)} Run</button><button onclick="resetCode()">${ic('reset', 14)} Reset</button><div class="sp"></div>${S.solved ? `<button class="primary pulse" onclick="step(1)">${S.idx === n - 1 ? 'Finish build' : 'Next step'}</button>` : ''}`;
   } else {
     const so = b.solo; n = 1;
-    left = `<div class="kick">Solo challenge · random tests every run</div><h2>${esc(b.title)}</h2><p>${so.text}</p>${hintHtml(so.hints)}<p><button onclick="hint(${so.hints.length})" ${S.hints >= so.hints.length ? 'disabled' : ''}>${ic('bulb', 14)} Hint ${S.hints}/${so.hints.length}</button></p>` + (S.solved ? learnedHtml(b, bi) : '');
+    left = `<div class="kick">Solo challenge · random tests every run</div><h2>${esc(b.title)}</h2><p>${pyN(so.text)}</p>${hintHtml(so.hints)}<p><button onclick="hint(${so.hints.length})" ${S.hints >= so.hints.length ? 'disabled' : ''}>${ic('bulb', 14)} Hint ${S.hints}/${so.hints.length}</button></p>` + (S.solved ? learnedHtml(b, bi) : '');
     actions = `<button class="primary" onclick="check()">${ic('bolt', 14)} Run tests</button><button onclick="run()">${ic('play', 14)} Run</button><button onclick="resetCode()">${ic('reset', 14)} Reset</button>`;
   }
   if (S.stage !== 'lesson') left += sheetHtml(b);
@@ -431,7 +441,9 @@ function sheetHtml(b) {
   return `<p><button onclick="toggleSheet()">${ic('bulb', 14)} ${S.sheet ? 'Hide' : 'Show'} lesson cheat sheet</button></p>` + (S.sheet ? `<div class="sheet">${b.lesson.map(sc => `<div class="shi"><b>${esc(sc.title)}</b><pre>${esc(sc.ex[S.lang])}</pre></div>`).join('')}</div>` : '');
 }
 function hint(max) { S.hints = Math.min(S.hints + 1, max); show(blockView(), 'block', bindEditor); }
-const hintHtml = h => h.slice(0, S.hints).map(x => `<div class="hint">${esc(x)}</div>`).join('');
+const JSONLY = /^(isNaN|localeCompare|toFixed|parseInt|parseFloat|forEach|indexOf|JavaScript|TypeScript|toUpperCase|toLowerCase|startsWith|endsWith|charAt|findIndex|toString|isArray|getElementById|querySelector|addEventListener|setTimeout|JSON|NaN)$/;
+function pyN(t) { return S.lang === 'py' ? String(t).replace(/\b[a-z]+(?:[A-Z][a-z0-9]*)+\b/g, w => JSONLY.test(w) ? w : w.replace(/[A-Z]/g, c => '_' + c.toLowerCase())) : t; }
+const hintHtml = h => h.slice(0, S.hints).map(x => `<div class="hint">${esc(pyN(x))}</div>`).join('');
 function learnedHtml(b, bi) {
   const nx = BLOCKS[bi + 1];
   return `<h2 class="ok">Block cleared</h2><div class="learned"><b>What you learned</b><ul>${b.learned.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div><b>A clean solution to compare with yours:</b><pre class="sol">${esc(b.solo.ref[S.lang])}</pre><div class="row"><a class="btn" href="#/track/${S.lang}">Back to map</a>${nx ? `<a class="btn primary" href="#/learn/${S.lang}/${nx.id}">Next: ${esc(nx.title)} ${ic('arrow', 14)}</a>` : `<a class="btn primary" href="#/dashboard">Dashboard</a>`}</div>`;
