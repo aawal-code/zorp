@@ -156,7 +156,7 @@ async function dashView() {
   const nl = S.lang || 'js';
   const tile = (n, l, c) => `<div class="stat" style="--c:${c}"><div class="sn" data-n="${n}">0</div><div class="l">${l}</div></div>`;
   const tracks = Object.entries(LANGS).map(([l, nm]) => {
-    const tiers = [1, 2, 3, 4].map(t => { const bs = BLOCKS.filter(b => b.tier === t), dn = bs.filter(b => blockDone(b.id, l)).length; return `<div class="tr"><span>${TIERS[t].replace(/^Tier \d: /, '')}</span><div class="mini"><i style="width:${Math.round(100 * dn / bs.length)}%"></i></div><small>${dn}/${bs.length}</small></div>`; }).join('');
+    const tiers = [1, 2, 3, 4, 5].map(t => { const bs = BLOCKS.filter(b => b.tier === t), dn = bs.filter(b => blockDone(b.id, l)).length; return `<div class="tr"><span>${TIERS[t].replace(/^Tier \d: /, '')}</span><div class="mini"><i style="width:${Math.round(100 * dn / bs.length)}%"></i></div><small>${dn}/${bs.length}</small></div>`; }).join('');
     const dn = BLOCKS.filter(b => blockDone(b.id, l)).length;
     return `<a class="card track" href="#/track/${l}"><div class="th"><h3>${nm}</h3><span class="chip"><b>${xpOf(l)}</b> XP</span></div><div class="ring" style="--p:${Math.round(100 * dn / BLOCKS.length)}"><b>${dn}</b>/${BLOCKS.length}</div>${tiers}<span class="go">${dn ? 'Continue' : 'Start'} ${ic('arrow', 14)}</span></a>`;
   }).join('');
@@ -367,7 +367,7 @@ async function postView(id) {
 function mapView() {
   const l = S.lang || 'js', done = BLOCKS.filter(b => blockDone(b.id, l)).length, cur = nextStep(l);
   let h = `<div class="wrap"><div class="maphead"><div><h1>${LANGS[l]} track</h1><p class="dim">${done} of ${BLOCKS.length} blocks cleared · ${xpOf(l)} XP</p></div><div class="tabs">${Object.entries(LANGS).map(([k, v]) => `<a class="tab ${k === l ? 'on' : ''}" href="#/track/${k}">${v}</a>`).join('')}</div></div><div class="pg pgb"><i style="width:${Math.round(100 * done / BLOCKS.length)}%"></i></div>`;
-  for (const t of [1, 2, 3, 4]) {
+  for (const t of [1, 2, 3, 4, 5]) {
     h += `<h2 class="tier">${TIERS[t]}</h2><div class="nodes">`;
     BLOCKS.forEach((b, i) => {
       if (b.tier !== t) return;
@@ -389,7 +389,7 @@ async function boardView() {
 
 /* ---------- block ---------- */
 const blk = () => BLOCKS.find(b => b.id === S.block);
-function resetStage() { S.idx = 0; S.hints = 0; S.solved = false; S.out = null; S.tests = null; S.code = null; }
+function resetStage() { S.sheet = false; S.idx = 0; S.hints = 0; S.solved = false; S.out = null; S.tests = null; S.code = null; }
 function setStage(st) {
   const b = blk();
   if (st === 'guided' && !isDone(b.id, 'lesson')) return toast('Finish the lesson first.');
@@ -420,10 +420,15 @@ function blockView() {
     left = `<div class="kick">Solo challenge · random tests every run</div><h2>${esc(b.title)}</h2><p>${so.text}</p>${hintHtml(so.hints)}<p><button onclick="hint(${so.hints.length})" ${S.hints >= so.hints.length ? 'disabled' : ''}>${ic('bulb', 14)} Hint ${S.hints}/${so.hints.length}</button></p>` + (S.solved ? learnedHtml(b, bi) : '');
     actions = `<button class="primary" onclick="check()">${ic('bolt', 14)} Run tests</button><button onclick="run()">${ic('play', 14)} Run</button><button onclick="resetCode()">${ic('reset', 14)} Reset</button>`;
   }
+  if (S.stage !== 'lesson') left += sheetHtml(b);
   const pct = S.stage === 'solo' ? (S.solved ? 100 : 0) : Math.round(100 * (S.idx + (S.stage === 'guided' && S.solved ? 1 : 0)) / n);
   return `<div class="wrap blockw"><div class="crumbs"><a href="#/track/${S.lang}">${ic('back', 14)} ${LANGS[S.lang]} track</a><span class="dim">Block ${bi + 1} · ${esc(b.title)}</span></div><div class="tabs">${tabs}</div><div class="pg"><i style="width:${pct}%"></i></div><div class="split"><div class="card lessonc">${left}</div><div class="work">
   <div class="editor"><div class="gutter" id="gut"></div><div class="ecode"><pre class="hl" id="hl" aria-hidden="true"></pre><textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="code editor"></textarea></div></div>
   <div class="row acts2">${actions}</div><div class="out" id="out">${S.out || '<span class="dim">Output appears here. Ctrl+Enter runs your code.</span>'}</div></div></div></div>`;
+}
+function toggleSheet() { S.sheet = !S.sheet; show(blockView(), 'block', bindEditor); }
+function sheetHtml(b) {
+  return `<p><button onclick="toggleSheet()">${ic('bulb', 14)} ${S.sheet ? 'Hide' : 'Show'} lesson cheat sheet</button></p>` + (S.sheet ? `<div class="sheet">${b.lesson.map(sc => `<div class="shi"><b>${esc(sc.title)}</b><pre>${esc(sc.ex[S.lang])}</pre></div>`).join('')}</div>` : '');
 }
 function hint(max) { S.hints = Math.min(S.hints + 1, max); show(blockView(), 'block', bindEditor); }
 const hintHtml = h => h.slice(0, S.hints).map(x => `<div class="hint">${esc(x)}</div>`).join('');

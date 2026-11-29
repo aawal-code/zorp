@@ -202,3 +202,5 @@ a.chip.user:hover{border-color:var(--lime)}
 .cmts{margin-top:10px;display:flex;flex-direction:column;gap:10px}.cm{display:flex;gap:8px}.cb{min-width:0;word-break:break-word}.lnk{background:none;border:0;color:var(--dim);font-size:12px;padding:0;text-decoration:underline;cursor:pointer}
 .cin{display:flex;gap:8px}.cin input{flex:1;min-width:0;background:#000;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:9px;font:inherit}
 .spin.sm{width:22px;height:22px}
+
+.sheet{margin-top:6px;max-height:300px;overflow:auto;border:1px solid var(--line,#26323c);border-radius:12px;padding:10px 12px;background:rgba(255,255,255,.02)}.sheet .shi{margin-bottom:12px}.sheet .shi b{font-size:13px;color:var(--lime)}.sheet pre{margin:6px 0 0;padding:10px;border-radius:8px;background:#0a0e12;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-x:auto}
