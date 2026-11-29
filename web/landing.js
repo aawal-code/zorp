@@ -57,7 +57,8 @@ function mountLanding() {
   const tm = { stop: false, t: [] }; _rain = tm; const alive = () => !tm.stop && document.getElementById('lzd');
   const pill = document.getElementById('srvpill'); const upd = () => { if (!pill || !pill.isConnected) return; pill.className = 'srv ' + (Srv.ready ? 'on' : ''); pill.textContent = Srv.ready ? 'server ready' : 'server waking...'; if (!Srv.ready) setTimeout(upd, 800); }; upd(); Srv.p.then(upd);
   // counters + bars + reveal
-  const count = n => { const to = +n.dataset.count, t0 = performance.now(); (function f(t) { const k = Math.min(1, (t - t0) / 1300); n.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))); if (k < 1 && n.isConnected) requestAnimationFrame(f); })(t0); };
+  const SHOT = /[?&]shot\b/.test(location.search);
+  const count = n => { const to = +n.dataset.count; if (SHOT) { n.textContent = to; return; } const t0 = performance.now(); (function f(t) { const k = Math.min(1, (t - t0) / 1300); n.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))); if (k < 1 && n.isConnected) requestAnimationFrame(f); })(t0); };
   _io = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; const t = e.target; t.classList.add('in'); _io.unobserve(t); t.querySelectorAll('[data-count]').forEach(count); if (t.dataset.count) count(t); t.querySelectorAll('[data-w]').forEach(u => u.style.width = u.dataset.w + '%'); }), { threshold: .15 });
   document.querySelectorAll('.rv,.lz-stats').forEach(x => _io.observe(x));
   // page-wide liquid reveal
@@ -67,7 +68,7 @@ function mountLanding() {
   const wt = (f, ms) => { const t = setTimeout(() => { if (alive() && w.isConnected) f(); }, ms); tm.t.push(t); };
   const erase = () => { if (wl > 0) { w.textContent = words[wi].slice(0, --wl); wt(erase, 45); } else { wi = (wi + 1) % words.length; wt(typeIt, 260); } };
   const typeIt = () => { if (wl < words[wi].length) { w.textContent = words[wi].slice(0, ++wl); wt(typeIt, 75); } else wt(erase, 2000); };
-  wt(erase, 2200);
+  if (!SHOT) wt(erase, 2200);
   // hero deck: smooth pointer tilt (transform only) + typing demo loop
   const stage = document.getElementById('lzstage'), deck = document.getElementById('lzdeck'), bar = document.getElementById('lzbar');
   let tx = 0, ty = 0, cx = 0, cy = 0, raf = 0;
@@ -84,7 +85,7 @@ function mountLanding() {
     const go = () => { run.classList.add('hit'); hint.textContent = 'running...'; res.forEach((r, k) => ct(() => { r.classList.add('on'); xp.style.width = (k + 1) * 33 + '%'; }, 350 + k * 380)); ct(() => { hint.textContent = '3 of 3 tests passed'; xp.style.width = '100%'; badge.classList.add('on'); }, 1700); ct(cycle, 5200); };
     tp();
   };
-  cycle();
+  if (SHOT) { pre.innerHTML = hl(src); res.forEach(r => r.classList.add('on')); xp.style.width = '100%'; badge.classList.add('on'); hint.textContent = '3 of 3 tests passed'; } else cycle();
   // tilt cards
   const tilts = [...document.querySelectorAll('.lz-tilt,.lz-lang')], offs = [];
   tilts.forEach(c => { const m = e => { const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5; c.style.transform = `perspective(700px) rotateY(${x * 14}deg) rotateX(${-y * 14}deg) translateY(-3px)`; }, l = () => { c.style.transform = ''; }; c.addEventListener('pointermove', m); c.addEventListener('pointerleave', l); });
