@@ -24,6 +24,7 @@ function send(res, code, obj) {
   res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'access-control-allow-origin': ORIGIN, 'access-control-allow-headers': 'content-type,authorization', 'access-control-allow-methods': 'GET,POST,PUT,DELETE,OPTIONS' });
   res.end(JSON.stringify(obj));
 }
+const review = require('./review');
 const body = (req, max = 50000) => new Promise((ok, no) => { let d = ''; req.on('data', c => { d += c; if (d.length > max) { req.destroy(); no(); } }); req.on('end', () => { try { ok(JSON.parse(d || '{}')); } catch { ok({}); } }); });
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json' };
 
@@ -100,6 +101,7 @@ async function api(req, res, url) {
   const uid = viewer;
   const user = uid && await store.userById(uid);
   if (!user) return send(res, 401, { error: 'Not signed in.' });
+  if (await review.handle(req, res, url, uid, () => body(req))) return;
   if (r === '/api/me') return send(res, 200, { username: user.username });
   if (r === '/api/progress') {
     const cur = (await store.getProgress(uid)) || { done: {}, prefs: {} };
