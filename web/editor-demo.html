@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>zorp · editor.js (piece A)</title>
+<link rel="stylesheet" href="editor.css">
+<style>
+  :root{
+    --bg:#07080a; --panel:#0d1014; --line:#1c222a; --fg:#d7dde5; --dim:#7d8896;
+    --lime:#c6f94b; --cyan:#46e3ff; --red:#ff6b6b; --amber:#ffb347; --ok:#6dffa3;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    background:radial-gradient(ellipse 80% 50% at 50% -10%,#10181c,transparent),var(--bg);
+    color:var(--fg);min-height:100vh;
+    font:14px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .hd{
+    display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;
+    padding:18px 22px 12px;border-bottom:1px solid var(--line);
+  }
+  .brand{display:flex;align-items:center;gap:9px;font:600 15px/1 ui-monospace,Menlo,monospace;letter-spacing:.02em}
+  .dot{width:9px;height:9px;border-radius:3px;background:var(--lime);box-shadow:0 0 14px rgba(198,249,75,.6)}
+  .brand .sep{color:#3a444f}
+  .brand b{color:var(--lime);font-weight:600}
+  .hd .sub{color:var(--dim);font-size:12.5px}
+  .col{display:grid;gap:14px;align-content:start;min-width:0}
+  main{
+    display:grid;grid-template-columns:minmax(0,1fr) 336px;gap:16px;
+    padding:16px 22px 28px;max-width:1440px;margin:0 auto;align-items:start;
+  }
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .card > .bar{
+    display:flex;align-items:center;gap:8px;padding:9px 12px;
+    border-bottom:1px solid var(--line);background:rgba(255,255,255,.014);
+    font:600 11px/1 ui-monospace,Menlo,monospace;color:var(--dim);
+    letter-spacing:.09em;text-transform:uppercase;
+  }
+  .bar .sp{flex:1}
+  .bar .cap{text-transform:none;letter-spacing:0;color:#5b6673;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tabs{display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .tabs::-webkit-scrollbar{display:none}
+  .tab{
+    white-space:nowrap;
+    font:600 11.5px/1 ui-sans-serif,system-ui,sans-serif;letter-spacing:0;
+    text-transform:none;color:#9aa5b1;background:transparent;border:1px solid var(--line);
+    border-radius:999px;padding:6px 10px;cursor:pointer;transition:.15s;
+  }
+  .tab:hover{color:var(--fg);border-color:#2c343e}
+  .tab.on{color:#0b0e12;background:var(--lime);border-color:var(--lime)}
+  .ghost{
+    font:600 11.5px/1 ui-sans-serif,system-ui,sans-serif;color:#9aa5b1;
+    background:transparent;border:1px solid var(--line);border-radius:999px;
+    padding:6px 10px;cursor:pointer;
+  }
+  .ghost:hover{color:var(--fg)}
+  #ed{padding:14px}
+  .foot{display:flex;gap:14px;padding:0 14px 12px;color:#5b6673;font:11.5px/1.4 ui-monospace,Menlo,monospace}
+  .foot b{color:#8d99a6;font-weight:600}
+
+  aside{display:grid;gap:14px}
+  .lg{padding:4px 0 8px}
+  .lg-row{display:grid;grid-template-columns:26px 1fr;gap:8px;align-items:start;padding:7px 13px}
+  .lg-row .ic{width:20px;height:20px;display:grid;place-items:center;border-radius:6px;background:rgba(255,255,255,.03)}
+  .lg-row .ic svg{width:14px;height:14px;display:block}
+  .lg-row .ic i{width:6px;height:6px;border-radius:50%;background:var(--lime);box-shadow:0 0 8px var(--lime);display:block}
+  .lg-row .nm{display:block;font:600 12px/1.35 ui-monospace,Menlo,monospace;color:#c3ccd6}
+  .lg-row .ds{display:block;font-size:11.5px;color:#69747f;line-height:1.4}
+  .k-err{color:var(--red)} .k-warn{color:var(--amber)} .k-hint{color:#ffe066}
+  .k-ok{color:var(--ok)} .k-info{color:#8b96a3} .k-cur{color:var(--lime)}
+
+  .apipre{margin:0;padding:12px 14px;font:12px/1.75 ui-monospace,Menlo,monospace;color:#8b98a6;white-space:pre-wrap}
+  .apipre b{color:#c6f94b;font-weight:600}
+  .apipre i{color:#5b6673;font-style:normal}
+  #out{margin:0;padding:11px 13px;font:12px/1.55 ui-monospace,Menlo,monospace;color:#a9b6c3;white-space:pre-wrap;min-height:64px}
+  #out .t{color:#5b6673}
+  #out .g{color:var(--ok)}
+  #errs{padding:10px 13px;display:grid;gap:8px}
+  .er{display:grid;gap:4px}
+  .er code{font:11.5px/1.45 ui-monospace,Menlo,monospace;color:#8f9aa6;word-break:break-all}
+  .er .res{font:600 11.5px/1 ui-monospace,Menlo,monospace;color:var(--cyan)}
+  .er .res b{color:var(--lime)}
+
+  @media (max-width: 900px){
+    main{grid-template-columns:minmax(0,1fr);padding:12px;gap:12px}
+    .hd{padding:14px 12px 10px}
+    .hd .sub{display:none}
+    .bar .cap{display:none}
+    #ed{padding:10px}
+    aside{grid-template-columns:minmax(0,1fr)}
+    .card.api{display:none}
+  }
+  @media (max-width: 560px){
+    .brand{font-size:14px}
+    .lg-row{padding:6px 11px}
+    .tab,.ghost{padding:7px 10px}
+  }
+</style>
+</head>
+<body>
+
+<header class="hd">
+  <div class="brand"><span class="dot"></span> zorp <span class="sep">/</span> <b>editor.js</b></div>
+  <div class="sub">piece A · gutter marks, squiggles, ghost coach, fix chip, output ghosts, row highlight</div>
+</header>
+
+<main>
+  <div class="col">
+  <section class="card">
+    <div class="bar">
+      <div class="tabs" id="tabs"></div>
+      <div class="sp"></div>
+      <button class="ghost" id="clear">Clear marks</button>
+    </div>
+    <div id="ed"></div>
+    <div class="foot">
+      <span id="lines"></span>
+      <span><b>Tab</b> indent</span>
+      <span><b>Enter</b> auto-indent</span>
+      <span><b>Ctrl+Enter</b> run</span>
+    </div>
+  </section>
+
+  <section class="card api">
+    <div class="bar">interface &mdash; what the beats engine calls</div>
+    <pre class="apipre"><b>Editor.mount</b>(host, {lang, code, onChange}) <i>-&gt;</i> ed
+  ed.getCode()   ed.setCode(c)   ed.focus()
+  ed.setMarks([{line, kind, msg, fix}])   ed.clearMarks()
+  ed.setOutputs([{line, text}])   ed.setLang('py'|'js')
+  ed.onFix(mark)   <i>// default: apply the replacement, flash the diff</i>
+  ed.onRun(detail) <i>// Ctrl/Cmd+Enter, also an 'ed-run' CustomEvent</i>
+<b>Editor.errorLine</b>(lang, errorString) <i>-&gt;</i> 1-based line or null</pre>
+  </section>
+
+  <section class="card">
+    <div class="bar">replay &middot; javascript &middot; <span class="cap">kind:'cur' follows the traced line, setOutputs() shows live values</span></div>
+    <div id="ed2"></div>
+  </section>
+  </div>
+
+  <aside>
+    <section class="card">
+      <div class="bar">mark kinds</div>
+      <div class="lg">
+        <div class="lg-row"><span class="ic k-err"><svg viewBox="0 0 14 14"><circle cx="7" cy="7" r="4" fill="currentColor"/></svg></span><span><span class="nm">err</span><span class="ds">red dot in the gutter, squiggle under the bad token, ghost says why, fix chip when it can be repaired</span></span></div>
+        <div class="lg-row"><span class="ic k-warn"><svg viewBox="0 0 14 14"><path d="M7 1.4l6.1 11H.9z" fill="currentColor"/><path d="M7 5.3v3.2" stroke="#0b0e12" stroke-width="1.5" stroke-linecap="round"/><circle cx="7" cy="10.7" r=".85" fill="#0b0e12"/></svg></span><span><span class="nm">warn</span><span class="ds">amber triangle, squiggle, ghost comment. Runs, but probably not what you meant</span></span></div>
+        <div class="lg-row"><span class="ic k-hint"><svg viewBox="0 0 14 14"><path d="M7 1.2a4.2 4.2 0 00-2.5 7.6c.4.3.6.7.6 1.2h3.8c0-.5.2-.9.6-1.2A4.2 4.2 0 007 1.2z" fill="currentColor"/><path d="M5.5 11.1h3M6.1 12.6h1.8" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></span><span><span class="nm">hint</span><span class="ds">yellow bulb and a quiet nudge while you type</span></span></div>
+        <div class="lg-row"><span class="ic k-ok"><svg viewBox="0 0 14 14"><path d="M2.6 7.5l3 3 5.8-6.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span><span class="nm">ok</span><span class="ds">green check: this line does what the step asked</span></span></div>
+        <div class="lg-row"><span class="ic k-info"><svg viewBox="0 0 14 14"><circle cx="7" cy="7" r="3.1" fill="currentColor" opacity=".8"/></svg></span><span><span class="nm">info</span><span class="ds">grey dot, no squiggle. A note about the line</span></span></div>
+        <div class="lg-row"><span class="ic k-cur"><i></i></span><span><span class="nm">cur</span><span class="ds">row highlight, used by replay to follow the step being traced</span></span></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="bar">console</div>
+      <pre id="out">Ctrl+Enter runs your code.</pre>
+    </section>
+
+    <section class="card">
+      <div class="bar">Editor.errorLine(lang, err)</div>
+      <div id="errs"></div>
+    </section>
+  </aside>
+</main>
+
+<script src="editor.js"></script>
+<script>
+(function () {
+  var SCEN = {
+    fix: {
+      name: 'fix beat · python',
+      lang: 'py',
+      code: 'scores = [4, 8, 6]\ntotal = 0\nfor s in scores:\n    total = total + s\nmean = total / len(scores)\nprint(mean)',
+      marks: [
+        { line: 2, kind: 'ok', msg: 'right, start at 0' },
+        { line: 3, kind: 'hint', msg: 'one score at a time' },
+        { line: 4, kind: 'info', msg: '18 so far' },
+        { line: 5, kind: 'warn', msg: 'divides, so 6.0 not 18' },
+        { line: 6, kind: 'err', msg: 'wants the total, not the mean', fix: { line: 6, text: 'print(total)' } },
+        { line: 3, kind: 'cur' }
+      ],
+      outs: [{ line: 4, text: '18' }, { line: 6, text: '6.0' }],
+      run: '18\n6.0'
+    },
+    js: {
+      name: 'replay · javascript',
+      lang: 'js',
+      code: 'const cart = [12, 5, 8];\nlet sum = 0;\nfor (const p of cart) {\n  sum += p;\n}\nconsole.log(sum);',
+      marks: [
+        { line: 3, kind: 'cur' },
+        { line: 4, kind: 'ok', msg: 'sum is 17 after this' },
+        { line: 6, kind: 'hint', msg: 'prints 25' }
+      ],
+      outs: [{ line: 4, text: 'sum = 17' }, { line: 6, text: '25' }],
+      run: '25'
+    },
+    err: {
+      name: 'runtime error · python',
+      lang: 'py',
+      code: 'def mean(xs):\n    return sum(xs) / len(xs)\n\nprint(mean([]))',
+      marks: [],
+      outs: [],
+      run: '',
+      error: 'Traceback (most recent call last):\n  File "<exec>", line 4, in <module>\n  File "<exec>", line 2, in mean\nZeroDivisionError: division by zero'
+    }
+  };
+
+  var q = new URLSearchParams(location.search);
+  var shot = q.get('shot');
+  if (shot) {
+    var st = document.createElement('style');
+    st.textContent = '*,*::before,*::after{animation:none!important;transition:none!important}';
+    document.head.appendChild(st);
+  }
+  var cur = shot === 'js' ? 'js' : shot === 'err' ? 'err' : 'fix';
+
+  var ed = Editor.mount(document.getElementById('ed'), {
+    lang: SCEN[cur].lang,
+    code: SCEN[cur].code,
+    label: 'demo code',
+    onChange: function () { stat(); }
+  });
+
+  var out = document.getElementById('out');
+  function stat() {
+    var n = ed.getCode().split('\n').length;
+    var f = document.getElementById('lines');
+    if (f) f.textContent = n + ' lines';
+  }
+
+  function apply(key) {
+    cur = key;
+    var s = SCEN[key];
+    ed.setLang(s.lang);
+    ed.setCode(s.code);
+    ed.setOutputs(s.outs || []);
+    ed.setMarks(s.marks || []);
+    if (s.error) {
+      var ln = Editor.errorLine(s.lang, s.error);
+      out.innerHTML = '<span class="t">run ' + s.lang + '</span>\n' + s.error + '\n\n<span class="g">errorLine -> ' + ln + '</span>';
+      if (ln) ed.setMarks([{ line: ln, kind: 'err', msg: 'division by zero on empty list' }]);
+    } else {
+      out.innerHTML = '<span class="t">run ' + s.lang + '</span>\n' + (s.run || '(no output)');
+    }
+    [].forEach.call(document.querySelectorAll('.tab'), function (t) {
+      t.classList.toggle('on', t.getAttribute('data-k') === key);
+    });
+    stat();
+  }
+
+  Object.keys(SCEN).forEach(function (k) {
+    var b = document.createElement('button');
+    b.className = 'tab';
+    b.setAttribute('data-k', k);
+    b.textContent = SCEN[k].name;
+    b.onclick = function () { apply(k); };
+    document.getElementById('tabs').appendChild(b);
+  });
+
+  document.getElementById('clear').onclick = function () {
+    ed.clearMarks();
+    ed.setOutputs([]);
+  };
+
+  ed.onRun = function (d) {
+    out.innerHTML = '<span class="t">run ' + d.lang + ' · ' + d.code.split('\n').length + ' lines</span>\n' + (SCEN[cur].run || '(no output)');
+  };
+  ed.el.addEventListener('ed-run', function () { /* the CustomEvent path, same handler */ });
+
+  // errorLine samples
+  var samples = [
+    { lang: 'py', err: 'Traceback (most recent call last):\n  File "<string>", line 5, in <module>\nNameError: name \'totl\' is not defined' },
+    { lang: 'py', err: 'SyntaxError: expected an indented block after \'for\' statement on line 3' },
+    { lang: 'js', err: 'ReferenceError: scor is not defined\n    at <anonymous>:4:13' }
+  ];
+  var host = document.getElementById('errs');
+  samples.forEach(function (s) {
+    var ln = Editor.errorLine(s.lang, s.err);
+    var row = document.createElement('div');
+    row.className = 'er';
+    row.innerHTML = '<code>' + s.lang + ' · ' + s.err.split('\n')[0].replace(/[<>&]/g, '') + '</code>' +
+      '<span class="res">line <b>' + ln + '</b></span>';
+    host.appendChild(row);
+  });
+
+  var ed2 = Editor.mount(document.getElementById('ed2'), {
+    lang: 'js',
+    code: SCEN.js.code,
+    minLines: 6
+  });
+  ed2.setMarks([
+    { line: 3, kind: 'cur' },
+    { line: 4, kind: 'ok', msg: 'sum is 17 after this' },
+    { line: 6, kind: 'hint', msg: 'prints 25' }
+  ]);
+  ed2.setOutputs([{ line: 4, text: 'sum = 17' }, { line: 6, text: '25' }]);
+
+  apply(cur);
+
+  /* deterministic screenshot states */
+  if (shot === 'diff') {
+    setTimeout(function () {
+      var chip = ed.el.querySelector('.ed-chip');
+      if (chip) chip.click();
+    }, 100);
+    setTimeout(function () { ed.flashLine(6, true); }, 900);
+  }
+  if (shot === 'marks' || shot === 'js' || shot === 'err') {
+    document.getElementById('clear').blur();
+  }
+})();
+</script>
+</body>
+</html>
