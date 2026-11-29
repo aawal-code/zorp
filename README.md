@@ -1,18 +1,17 @@
-<div align="center">
+<p align="center"><img src="docs/banner.png" alt="Zorp, learn to code by playing" width="100%"></p>
 
-<img src="web/logo-lockup.svg" alt="zorp" height="72">
+<p align="center">
+<a href="https://aawal-code.github.io/zorp/"><img src="https://img.shields.io/badge/Play_now-live-C6F94B?style=for-the-badge&labelColor=0a0e12" alt="Play now"></a>
+<img src="https://img.shields.io/badge/JavaScript-vanilla-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black&labelColor=0a0e12" alt="JavaScript">
+<img src="https://img.shields.io/badge/Node.js-no_framework-5FA04E?style=for-the-badge&logo=nodedotjs&logoColor=white&labelColor=0a0e12" alt="Node">
+<img src="https://img.shields.io/badge/Postgres-Neon-4169E1?style=for-the-badge&logo=postgresql&logoColor=white&labelColor=0a0e12" alt="Postgres">
+<img src="https://img.shields.io/badge/Pyodide-WASM-3776AB?style=for-the-badge&logo=python&logoColor=white&labelColor=0a0e12" alt="Pyodide">
+<img src="https://img.shields.io/badge/hosting-%240-46E3FF?style=for-the-badge&labelColor=0a0e12" alt="Free hosting">
+</p>
 
-### Learn to code by playing. Real lessons, real tests, no install.
+<p align="center">A code-learning puzzle game. Real lessons, real tests, nothing to install.</p>
 
-[![Play](https://img.shields.io/badge/PLAY-aawal--code.github.io%2Fzorp-C6F94B?style=for-the-badge&labelColor=0a0e12)](https://aawal-code.github.io/zorp/)
-![JavaScript](https://img.shields.io/badge/vanilla-JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black&labelColor=0a0e12)
-![Node](https://img.shields.io/badge/Node-zero_framework-5FA04E?style=for-the-badge&logo=nodedotjs&logoColor=white&labelColor=0a0e12)
-![Postgres](https://img.shields.io/badge/Postgres-Neon-4169E1?style=for-the-badge&logo=postgresql&logoColor=white&labelColor=0a0e12)
-![Cost](https://img.shields.io/badge/hosting-$0-46E3FF?style=for-the-badge&labelColor=0a0e12)
-
-<img src="docs/hero.jpg" alt="Zorp landing page" width="860">
-
-</div>
+<p align="center"><img src="docs/hero.jpg" alt="Zorp landing page" width="100%"></p>
 
 ## What it is
 
@@ -28,15 +27,21 @@ There are 10 blocks (variables, decisions, loops, lists, strings, dicts, transfo
 
 ## Architecture
 
-```
- GitHub Pages (static)                      Render free (Node, no framework)          Neon (Postgres)
- ┌──────────────────────────┐   fetch/JSON  ┌────────────────────────────┐  pg   ┌───────────────┐
- │ web/  vanilla JS SPA     │ ────────────► │ server/server.js  REST API │ ────► │ zorp_users    │
- │  app.js  hash router     │  Bearer token │ server/blocks.js  XP rules │       │ zorp_progress │
- │  runner.js ─► Web Worker │               │ server/store.js   pg / JSON│       │ zorp_posts …  │
- │   ├ JS: new Function     │               └────────────────────────────┘       └───────────────┘
- │   └ Python: Pyodide/WASM │
- └──────────────────────────┘
+```mermaid
+flowchart LR
+  subgraph B["Browser (GitHub Pages, static)"]
+    UI["web/ vanilla JS SPA<br/>hash router"] --> RN["runner.js"]
+    RN --> W["Web Worker"]
+    W --> JS["JavaScript<br/>new Function"]
+    W --> PY["Python<br/>Pyodide / WASM"]
+  end
+  subgraph S["Render free: Node http, no framework"]
+    API["server.js<br/>REST + signed tokens"] --> BL["blocks.js<br/>XP, ranks, merge"]
+    API --> ST["store.js"]
+  end
+  DB[("Neon Postgres<br/>users, progress, posts, likes")]
+  UI -- "fetch JSON, Bearer token" --> API
+  ST -- "pg" --> DB
 ```
 
 - **No framework, no build step.** The front end is plain ES in `web/` (about 1.4k lines) served as static files. The backend is Node's built-in `http` plus `pg`, which is its only dependency.
@@ -68,7 +73,18 @@ Storage is Postgres when `DATABASE_URL` is set. Otherwise it falls back to a loc
 
 The landing page is hand-built with no libraries. The hero is a CSS-3D deck whose only animated properties are `transform` and `opacity`, tilted by one rAF-lerped transform. The cursor reveal is a fixed canvas that draws soft blobs at half resolution, thresholds them with `ctx.filter` blur and contrast, and lights the code layer behind them. The headline word erases and retypes itself.
 
-<div align="center"><img src="docs/phone.jpg" alt="Zorp on a phone" width="260"></div>
+<table>
+<tr>
+<td width="33%"><img src="docs/steps.jpg" alt="Three steps per concept"></td>
+<td width="33%"><img src="docs/languages.jpg" alt="Language tracks"></td>
+<td width="33%"><img src="docs/leaderboard.jpg" alt="Leaderboard"></td>
+</tr>
+<tr>
+<td align="center"><sub>Lesson, guided, solo</sub></td>
+<td align="center"><sub>Language tracks</sub></td>
+<td align="center"><sub>Server-counted leaderboard</sub></td>
+</tr>
+</table>
 
 ## Verification
 
