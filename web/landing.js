@@ -1,67 +1,98 @@
 function landingView() {
-  const langs = [['JavaScript', 1], ['Python', 1], ['HTML', 0], ['CSS', 0], ['TypeScript', 0], ['React / TSX', 0], ['C', 0], ['C++', 0], ['C#', 0], ['Java', 0], ['Go', 0], ['Rust', 0]];
+  const langs = [['JavaScript', 'JS', 1], ['Python', 'PY', 1], ['HTML', '</>', 0], ['CSS', '{ }', 0], ['TypeScript', 'TS', 0], ['React / TSX', 'TSX', 0], ['C', 'C', 0], ['C++', 'C++', 0], ['C#', 'C#', 0], ['Java', 'JV', 0], ['Go', 'GO', 0], ['Rust', 'RS', 0]];
+  const tick = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>';
+  const fair = [['Random tests', 'Challenge inputs change on every run, so hard-coded answers fail.', '<path d="M4 4h16v16H4z"/><circle cx="9" cy="9" r="1.3"/><circle cx="15" cy="15" r="1.3"/><circle cx="15" cy="9" r="1.3"/><circle cx="9" cy="15" r="1.3"/>'],
+    ['No spoilers', 'Solutions appear only after you pass. Hints teach the idea and never hand you the answer.', '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><path d="M4 20L20 4"/>'],
+    ['Steps in order', 'The solo challenge unlocks only after the lesson and the guided build.', '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'],
+    ['Server-counted XP', 'The leaderboard XP is calculated by the server from the steps you finished.', '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>']];
+  const road = [['now', 'JavaScript and Python', 'Accounts, XP, ranks, leaderboards, profiles. All in your browser.'], ['next', 'More languages', 'HTML, CSS, TypeScript, React, then C, C++, C#, Java, Go and Rust on a free code server.'], ['then', 'The full path', 'Six tiers from basics to real projects, plus daily puzzle and speedrun modes.'], ['later', 'Arabic and German', 'The interface in your language. Code always stays in English, like in the real world.']];
   return `<div class="lp">
-<canvas id="rain"></canvas>
+<div class="lz-bar" id="lzbar"></div>
 <nav class="lnav"><img src="logo-lockup.svg" alt="zorp" style="height:40px"><div class="sp"></div><span class="srv" id="srvpill"></span><a href="#how">How it works</a><a href="#langs">Languages</a><a href="#fair">Fair play</a><button onclick="enter('login')">Log in</button><button class="primary" onclick="enter('signup')">Play free</button></nav>
-<header class="hero"><div class="heroText">
+
+<header class="hero" id="hero"><div class="heroText">
 <div class="tag">free · in your browser · no install</div>
-<h1>Learn to code by <span class="glow">playing</span><span class="caret"></span></h1>
+<h1>Learn to code by <span class="glow" id="lzword">playing</span><span class="caret"></span></h1>
 <p class="lead">Zorp teaches you real programming one small win at a time. Read a short lesson, build it with guidance, then prove it alone. Your progress follows you to every device.</p>
 <div class="row"><button class="primary big" onclick="enter('signup')">Start playing</button><button class="big" onclick="enter('login')">I have an account</button></div>
-<div class="term" aria-hidden="true"><div class="tb"><i></i><i></i><i></i></div><pre id="typed"></pre></div>
-</div><div class="heroModel"><div id="logo3d" class="logo3d"><img src="logo-tile.svg" alt="" class="fallback"></div><div class="hint2">drag to spin</div></div></header>
+<div class="lz-stats"><div><b data-count="2">0</b><span>languages live</span></div><div><b data-count="3">0</b><span>steps per concept</span></div><div><b data-count="0">0</b><span>installs. none.</span></div></div>
+</div><div class="heroModel" id="lzstage">
+<div class="lz-chip c1"><i>${tick}</i>all tests passed</div><div class="lz-chip c2">+50 XP</div><div class="lz-chip c3">rank: Hacker</div><div class="lz-chip c4"><code>const x = 1;</code></div><div class="lz-chip c5">lvl 3</div>
+<div id="logo3d" class="logo3d"><img src="logo-tile.svg" alt="" class="fallback"></div><div class="hint2">drag to spin</div></div>
+<a class="lz-scroll" href="#how" aria-label="Scroll"><span></span></a></header>
+
+<div class="lz-tick" aria-hidden="true"><div class="lz-track">${[0, 1].map(() => langs.map(l => `<span class="${l[2] ? 'on' : ''}">${l[1]}<i>${l[0]}</i></span>`).join('')).join('')}</div></div>
 
 <section id="how" class="sec"><h2 class="rv">Every concept is three steps</h2><p class="sub rv">No wall of text, no copy and paste. You learn it, then you earn it.</p>
-<div class="cards3">
-<div class="lc rv"><div class="n">1</div><h3>Lesson</h3><p>Short interactive screens. Each idea comes with live code you can run and change right there.</p></div>
-<div class="lc rv" style="--d:.1s"><div class="n">2</div><h3>Guided build</h3><p>Half-written code with gaps. The editor checks each step and explains errors in plain words, not jargon.</p></div>
-<div class="lc rv" style="--d:.2s"><div class="n">3</div><h3>Solo challenge</h3><p>Same idea, nothing to lean on. Pass the tests to clear the block and unlock what comes next.</p></div>
-</div>
+<div class="lz-steps rv"><div class="lz-list">
+<button class="lz-st on" data-i="0"><span class="n">1</span><div><h3>Lesson</h3><p>Short interactive screens. Each idea comes with live code you can run and change right there.</p></div><u></u></button>
+<button class="lz-st" data-i="1"><span class="n">2</span><div><h3>Guided build</h3><p>Half-written code with gaps. The editor checks each step and explains errors in plain words.</p></div><u></u></button>
+<button class="lz-st" data-i="2"><span class="n">3</span><div><h3>Solo challenge</h3><p>Same idea, nothing to lean on. Pass the tests to clear the block and unlock what comes next.</p></div><u></u></button>
+</div><div class="lz-demo"><div class="tb"><i></i><i></i><i></i><span id="lzdt">lesson.js</span></div><div id="lzd" class="lz-dbody"></div></div></div>
 <p class="sub rv">After each block you get a "what you learned" card and a clean solution to compare with yours.</p></section>
 
 <section id="langs" class="sec"><h2 class="rv">Pick your language</h2><p class="sub rv">Every language is its own track. Choose where to start, switch any time, and each one keeps its own progress.</p>
-<div class="chips rv">${langs.map(l => `<span class="lg ${l[1] ? 'on' : ''}">${l[0]}<small>${l[1] ? 'playable now' : 'coming soon'}</small></span>`).join('')}</div>
+<div class="lz-langs">${langs.map((l, i) => `<div class="lz-lang rv ${l[2] ? 'on' : ''}" style="--d:${(i % 6) * .05}s"><b>${l[1]}</b><span>${l[0]}</span><small>${l[2] ? 'playable now' : 'coming soon'}</small></div>`).join('')}</div>
 <p class="sub rv">JavaScript and Python run instantly in your browser. The compiled languages will run on a free code server.</p></section>
 
-<section class="sec"><h2 class="rv">Your progress, everywhere</h2>
-<div class="cards2"><div class="lc rv"><h3>Accounts</h3><p>Sign up once, then continue on your phone, laptop or a friend's computer without losing a thing.</p></div>
-<div class="lc rv" style="--d:.1s"><h3>Leaderboards</h3><p>Earn XP for every step you finish and climb the board, overall or for a single language.</p></div></div></section>
+<section class="sec"><h2 class="rv">Your progress, everywhere</h2><p class="sub rv">Sign up once, then continue on your phone, laptop or a friend's computer. Earn XP for every step and climb the board, overall or for a single language.</p>
+<div class="lz-board rv"><div class="lz-bh"><b>Leaderboard</b><span>example</span></div>
+${[['nova', 'Wizard', 742, '#C6F94B'], ['byte', 'Hacker', 518, '#46E3FF'], ['ada', 'Hacker', 391, '#ff8fd1'], ['you', 'Rookie', 0, '#ffd166']].map((r, i) => `<div class="lz-row ${r[0] === 'you' ? 'me' : ''}"><em>${i + 1}</em><i style="background:${r[3]}">${r[0][0].toUpperCase()}</i><b>${r[0]}</b><span class="rk">${r[1]}</span><div class="lz-xb"><u data-w="${Math.max(4, r[2] / 8)}"></u></div><strong data-count="${r[2]}">0</strong></div>`).join('')}
+<div class="lz-bf">Finish a block and your name moves up.</div></div></section>
 
 <section id="fair" class="sec"><h2 class="rv">Built so you can't just cheat</h2><p class="sub rv">Zorp is made to teach you, so skipping ahead won't get far.</p>
-<div class="cards2">
-<div class="lc rv"><h3>Random tests</h3><p>Challenge inputs change on every run, so hard-coded answers fail.</p></div>
-<div class="lc rv" style="--d:.08s"><h3>No spoilers</h3><p>Solutions appear only after you pass. Hints teach the idea and never hand you the answer.</p></div>
-<div class="lc rv" style="--d:.16s"><h3>Steps in order</h3><p>The solo challenge unlocks only after the lesson and the guided build.</p></div>
-<div class="lc rv" style="--d:.24s"><h3>Server-counted XP</h3><p>The leaderboard XP is calculated by the server from the steps you finished.</p></div></div></section>
+<div class="cards2">${fair.map((f, i) => `<div class="lc lz-tilt rv" style="--d:${i * .08}s"><svg class="lz-ico" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${f[2]}</svg><h3>${f[0]}</h3><p>${f[1]}</p></div>`).join('')}</div></section>
 
-<section class="sec"><h2 class="rv">What's next</h2><p class="sub rv">More languages and lessons, the full six-tier path from basics to real projects, game modes like daily puzzle and speedrun, and Arabic and German in the interface. Code always stays in English, like in the real world.</p></section>
+<section class="sec"><h2 class="rv">What's next</h2>
+<div class="lz-road">${road.map((r, i) => `<div class="lz-rd rv ${i === 0 ? 'now' : ''}" style="--d:${i * .1}s"><span>${r[0]}</span><h3>${r[1]}</h3><p>${r[2]}</p></div>`).join('')}</div></section>
 
-<section class="sec cta"><h2 class="rv">Ready to boot up?</h2><button class="primary big rv" onclick="enter('signup')">Create your free account</button>
+<section class="sec cta"><h2 class="rv">Ready to boot up?</h2><button class="primary big rv lz-cta" onclick="enter('signup')">Create your free account</button>
 <p class="dim rv">First load can take up to a minute while the free server wakes up.</p></section>
 <footer class="lfoot">Made by <b>Aawal</b></footer></div>`;
 }
 async function enter(mode) { if (S.token) { location.hash = '#/dashboard'; return; } await waitServer(); authMode = mode; location.hash = '#/' + mode; }
-let _l3d = null, _io = null, _rain = null;
+let _l3d = null, _io = null, _rain = null, _fx = [];
 function mountLanding() {
+  const tm = { stop: false, t: [] }; _rain = tm; const alive = () => !tm.stop && document.getElementById('lzd');
   const pill = document.getElementById('srvpill'); const upd = () => { if (!pill || !pill.isConnected) return; pill.className = 'srv ' + (Srv.ready ? 'on' : ''); pill.textContent = Srv.ready ? 'server ready' : 'server waking...'; if (!Srv.ready) setTimeout(upd, 800); }; upd(); Srv.p.then(upd);
   const el = document.getElementById('logo3d');
   const go3 = () => { if (!el || !el.isConnected) return; _l3d = window.Logo3D.mount(el); if (_l3d) el.querySelector('.fallback')?.remove(); };
   if (window.Logo3D) go3(); else window.addEventListener('logo3d', go3, { once: true });
-  _io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); _io.unobserve(e.target); } }), { threshold: .15 });
-  document.querySelectorAll('.rv').forEach(x => _io.observe(x));
-  const hero = document.querySelector('.hero'); _fx = [FX.mountLiquid(hero), FX.mountScroll(hero, document.getElementById('logo3d'))];
-  // typing demo
-  const lines = ['> let agent = "Ada";', '> function badge(name, level) {', '    return `Agent ${name}, level ${level}`;', '  }', '> badge(agent, 3)', '"Agent Ada, level 3"', '  ✓ all tests passed  +50 XP'];
-  const out = document.getElementById('typed'); let li = 0, ci = 0, txt = ''; const tm = { stop: false }; _rain = tm;
-  (function tick() { if (tm.stop || !out || !out.isConnected) return; if (li >= lines.length) { setTimeout(() => { li = 0; ci = 0; txt = ''; tick(); }, 3500); return; }
-    const L = lines[li]; if (ci < L.length) { txt += L[ci++]; out.textContent = txt + '▌'; setTimeout(tick, L[0] === '"' || L[2] === '✓' ? 0 : 28); } else { txt += '\n'; li++; ci = 0; out.textContent = txt + '▌'; setTimeout(tick, 350); } })();
-  // matrix rain
-  const c = document.getElementById('rain'), x = c.getContext('2d'); let cols, drops, W, H;
-  const rs = () => { W = c.width = innerWidth; H = c.height = innerHeight; cols = Math.ceil(W / 18); drops = Array.from({ length: cols }, () => Math.random() * H / 18); }; rs(); addEventListener('resize', rs);
-  const chars = '01{}()=>;<>/+*$#zorp'; let last = 0;
-  (function draw(t) { if (tm.stop || !c.isConnected) return; requestAnimationFrame(draw); if (t - last < 80 || document.hidden) return; last = t;
-    x.fillStyle = 'rgba(7,8,10,.12)'; x.fillRect(0, 0, W, H); x.fillStyle = 'rgba(198,249,75,.35)'; x.font = '14px monospace';
-    drops.forEach((d, i) => { x.fillText(chars[Math.random() * chars.length | 0], i * 18, d * 18); if (d * 18 > H && Math.random() > .975) drops[i] = 0; drops[i] += 1; }); })(0);
+  // counters + bars + reveal
+  const count = n => { const to = +n.dataset.count, t0 = performance.now(); (function f(t) { const k = Math.min(1, (t - t0) / 1300); n.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))); if (k < 1 && n.isConnected) requestAnimationFrame(f); })(t0); };
+  _io = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; const t = e.target; t.classList.add('in'); _io.unobserve(t); t.querySelectorAll('[data-count]').forEach(count); if (t.dataset.count) count(t); t.querySelectorAll('[data-w]').forEach(u => u.style.width = u.dataset.w + '%'); }), { threshold: .15 });
+  document.querySelectorAll('.rv,.lz-stats').forEach(x => _io.observe(x));
+  // page-wide liquid reveal + logo disintegration on scroll
+  const hero = document.querySelector('.hero'); _fx = [FX.mountLiquid(), FX.mountScroll(hero, el)];
+  // rotating word
+  const words = ['playing', 'building', 'solving', 'leveling up'], w = document.getElementById('lzword'); let wi = 0;
+  const rot = setInterval(() => { if (!alive() || !w.isConnected) return clearInterval(rot); w.classList.add('out'); setTimeout(() => { wi = (wi + 1) % words.length; w.textContent = words[wi]; w.classList.remove('out'); }, 320); }, 2600); tm.t.push(rot);
+  // hero depth: pointer parallax for chips + scroll bar + stage glow
+  const stage = document.getElementById('lzstage'), bar = document.getElementById('lzbar');
+  const mv = e => { const r = stage.getBoundingClientRect(); stage.style.setProperty('--mx', ((e.clientX - r.left) / r.width - .5).toFixed(3)); stage.style.setProperty('--my', ((e.clientY - r.top) / r.height - .5).toFixed(3)); };
+  addEventListener('pointermove', mv, { passive: true });
+  const sc = () => { const h = document.documentElement; bar.style.transform = `scaleX(${Math.min(1, scrollY / Math.max(1, h.scrollHeight - innerHeight))})`; }; addEventListener('scroll', sc, { passive: true });
+  // tilt cards
+  const tilts = [...document.querySelectorAll('.lz-tilt,.lz-lang')], offs = [];
+  tilts.forEach(c => { const m = e => { const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5; c.style.transform = `perspective(700px) rotateY(${x * 14}deg) rotateX(${-y * 14}deg) translateY(-3px)`; }, l = () => { c.style.transform = ''; }; c.addEventListener('pointermove', m); c.addEventListener('pointerleave', l); });
+  // steps demo
+  const D = document.getElementById('lzd'), dt = document.getElementById('lzdt'), sts = [...document.querySelectorAll('.lz-st')]; let cur = 0, dtm = [], hovering = false, auto = null;
+  const later = (f, ms) => { const t = setTimeout(() => { if (alive()) f(); }, ms); dtm.push(t); };
+  const type = (node, text, ms, done) => { let i = 0; (function f() { if (!alive()) return; node.textContent = text.slice(0, ++i); if (i < text.length) dtm.push(setTimeout(f, ms)); else done && done(); })(); };
+  const scenes = [
+    () => { dt.textContent = 'lesson.js'; D.innerHTML = '<div class="lz-h">Variables</div><p>A variable is a named box that holds a value. Change it and everything that uses it changes too.</p><pre class="lz-code"><span id="s0"></span><b class="cu">▌</b></pre><div class="lz-run"><button class="primary" tabindex="-1">Run</button><span id="s0o" class="lz-out"></span></div>';
+      type(D.querySelector('#s0'), 'let level = 3;\nlevel = level + 1;\nconsole.log(level);', 38, () => later(() => { D.querySelector('#s0o').textContent = '4'; D.querySelector('#s0o').classList.add('show'); }, 300)); },
+    () => { dt.textContent = 'guided.js'; D.innerHTML = '<div class="lz-h">Fill the gap <small>step 2 of 3</small></div><p>Double the number. The editor checks as you type.</p><pre class="lz-code">function double(n) {\n  return n <span class="gap" id="s1g">&nbsp;&nbsp;&nbsp;</span> 2;\n}</pre><div class="lz-run"><span id="s1o" class="lz-out"></span></div>';
+      later(() => { const g = D.querySelector('#s1g'); g.textContent = '+'; g.classList.add('bad'); D.querySelector('#s1o').textContent = 'Close. That adds. Try the sign for times.'; D.querySelector('#s1o').className = 'lz-out show err'; }, 900);
+      later(() => { const g = D.querySelector('#s1g'); g.textContent = '*'; g.className = 'gap ok'; D.querySelector('#s1o').textContent = '✓ correct  +25 XP'; D.querySelector('#s1o').className = 'lz-out show ok'; }, 2300); },
+    () => { dt.textContent = 'solo.js'; const ins = Array.from({ length: 4 }, () => 2 + Math.floor(Math.random() * 90)); D.innerHTML = '<div class="lz-h">Solo challenge <small>random tests</small></div><div class="lz-tests">' + ins.map((n, i) => `<div class="lz-t" id="t${i}"><code>double(${n})</code><span>→ ${n * 2}</span><em></em></div>`).join('') + '</div><div class="lz-xp"><span>+60 XP</span><div><u id="s2b"></u></div></div>';
+      ins.forEach((_, i) => later(() => { const t = D.querySelector('#t' + i); t.classList.add('ok'); t.querySelector('em').innerHTML = tick; D.querySelector('#s2b').style.width = (i + 1) * 25 + '%'; }, 600 + i * 520)); }
+  ];
+  const tick = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>';
+  const play = i => { dtm.forEach(clearTimeout); dtm = []; cur = i; sts.forEach((b, k) => { b.classList.toggle('on', k === i); b.querySelector('u').style.transition = 'none'; b.querySelector('u').style.width = '0'; }); scenes[i](); const u = sts[i].querySelector('u'); requestAnimationFrame(() => requestAnimationFrame(() => { u.style.transition = 'width 5.2s linear'; u.style.width = '100%'; })); clearTimeout(auto); auto = setTimeout(() => { if (alive()) { if (hovering) return play(cur); play((cur + 1) % 3); } }, 5400); tm.t.push(auto); };
+  sts.forEach((b, i) => b.addEventListener('click', () => play(i)));
+  const dm = document.querySelector('.lz-steps'); dm.addEventListener('pointerenter', () => hovering = true); dm.addEventListener('pointerleave', () => hovering = false);
+  play(0);
+  tm.cleanup = () => { dtm.forEach(clearTimeout); tm.t.forEach(x => { clearTimeout(x); clearInterval(x); }); removeEventListener('pointermove', mv); removeEventListener('scroll', sc); };
 }
-let _fx = [];
-function unmountLanding() { _fx.forEach(f => f()); _fx = []; if (_l3d) { _l3d(); _l3d = null; } if (_io) _io.disconnect(); if (_rain) _rain.stop = true; }
+function unmountLanding() { _fx.forEach(f => f()); _fx = []; if (_l3d) { _l3d(); _l3d = null; } if (_io) _io.disconnect(); if (_rain) { _rain.stop = true; _rain.cleanup && _rain.cleanup(); } }

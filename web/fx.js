@@ -84,51 +84,47 @@ const FX = (() => {
     }
     return c;
   }
-  function mountLiquid(hero) {
-    if (reduce || !hero) return () => {};
-    const cv = document.createElement('canvas'); cv.className = 'liq'; hero.appendChild(cv); const dx = cv.getContext('2d');
+  /* Page-wide liquid reveal: a fixed canvas behind the whole landing page. The code is always faintly there;
+     wherever the pointer travels a liquid trail melts the page open and the real code glows through, then it seals again. */
+  function mountLiquid() {
+    if (reduce) return () => {};
+    const cv = document.createElement('canvas'); cv.className = 'liq'; const host = document.querySelector('.lp') || document.body; host.insertBefore(cv, host.firstChild); const dx = cv.getContext('2d');
     const mk = document.createElement('canvas'), mx = mk.getContext('2d', { willReadFrequently: true });
     const rim = document.createElement('canvas'), rx = rim.getContext('2d');
-    let W, H, code, S = 4, mw, mh, blobs = [], run = true, last = null, idle = 0, vis = true, raf = 0;
-    const size = () => { const r = hero.getBoundingClientRect(); W = cv.width = Math.round(r.width); H = cv.height = Math.round(r.height); code = paintCode(W, H); mw = mk.width = rim.width = Math.ceil(W / S); mh = mk.height = rim.height = Math.ceil(H / S); };
+    let W, H, code, dim, lit, lx, S = 6, mw, mh, blobs = [], run = true, last = null, idle = performance.now(), raf = 0, rd, id, mid;
+    const size = () => { W = cv.width = innerWidth; H = cv.height = innerHeight; code = paintCode(W, H); dim = document.createElement('canvas'); dim.width = W; dim.height = H; const d = dim.getContext('2d'); d.globalAlpha = .1; d.drawImage(code, 0, 0); mw = mk.width = rim.width = Math.ceil(W / S); mh = mk.height = rim.height = Math.ceil(H / S); lit = document.createElement('canvas'); lit.width = W; lit.height = H; lx = lit.getContext('2d'); id = mx.createImageData(mw, mh); rd = rx.createImageData(mw, mh); };
     size(); addEventListener('resize', size);
-    const add = (x, y, r) => blobs.push({ x: x / S, y: y / S, r: r / S, t: performance.now(), life: 900 });
+    const add = (x, y, r) => blobs.push({ x: x / S, y: y / S, r: r / S, t: performance.now(), life: 1400 });
     const move = e => {
-      const r = hero.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; idle = performance.now();
-      if (x < 0 || y < 0 || x > r.width || y > r.height) { last = null; return; }
-      if (last) { const d = Math.hypot(x - last.x, y - last.y), n = Math.max(1, Math.floor(d / 10)); for (let i = 1; i <= n; i++) add(last.x + (x - last.x) * i / n, last.y + (y - last.y) * i / n, 64 + Math.min(30, d * .4)); } else add(x, y, 66);
+      const x = e.clientX, y = e.clientY; idle = performance.now();
+      if (last) { const d = Math.hypot(x - last.x, y - last.y), n = Math.max(1, Math.floor(d / 12)); for (let i = 1; i <= n; i++) add(last.x + (x - last.x) * i / n, last.y + (y - last.y) * i / n, 80 + Math.min(50, d * .5)); } else add(x, y, 84);
       last = { x, y };
     };
     addEventListener('pointermove', move, { passive: true });
-    hero.addEventListener('pointerleave', () => { last = null; });
-    const io = new IntersectionObserver(es => { vis = es[0].isIntersecting; if (vis && !raf) raf = requestAnimationFrame(frame); }); io.observe(hero);
     const t00 = performance.now();
     function frame(now) {
-      raf = 0; if (!run || !hero.isConnected) return; if (!vis) return;
-      raf = requestAnimationFrame(frame);
-      // wander on its own when nobody is pointing (touch screens, first look)
-      if (now - idle > 2500) { const k = (now - t00) / 1000; if (((now / 40) | 0) % 2 === 0) add(W * (.5 + .38 * Math.sin(k * .9)), H * (.5 + .3 * Math.sin(k * 1.3 + 1)), 58); last = null; }
+      raf = requestAnimationFrame(frame); if (!run || document.hidden) return;
+      if (now - idle > 3000) { const k = (now - t00) / 1000; if (((now / 45) | 0) % 2 === 0) add(W * (.5 + .4 * Math.sin(k * .7)), H * (.5 + .32 * Math.sin(k * 1.1 + 1)), 76); last = null; }
       blobs = blobs.filter(b => now - b.t < b.life);
-      if (!blobs.length) { dx.clearRect(0, 0, W, H); return; }
+      dx.globalCompositeOperation = 'source-over'; dx.clearRect(0, 0, W, H); dx.drawImage(dim, 0, 0);
+      if (!blobs.length) return;
       mx.clearRect(0, 0, mw, mh);
       for (const b of blobs) {
-        const a = 1 - (now - b.t) / b.life, r = b.r * (.35 + .65 * Math.sqrt(a)) * 1.5;
-        const g = mx.createRadialGradient(b.x, b.y, 0, b.x, b.y, r); g.addColorStop(0, `rgba(255,255,255,${.9 * Math.min(1, a * 1.6)})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+        const a = 1 - (now - b.t) / b.life, r = b.r * (.4 + .6 * Math.sqrt(a)) * 1.5;
+        const g = mx.createRadialGradient(b.x, b.y, 0, b.x, b.y, r); g.addColorStop(0, `rgba(255,255,255,${.9 * Math.min(1, a * 1.8)})`); g.addColorStop(1, 'rgba(255,255,255,0)');
         mx.fillStyle = g; mx.beginPath(); mx.arc(b.x, b.y, r, 0, 7); mx.fill();
       }
-      const id = mx.getImageData(0, 0, mw, mh), d = id.data, rd = rx.createImageData(mw, mh), q = rd.data;
-      for (let i = 0; i < d.length; i += 4) {
-        const a = d[i + 3] / 255, m = sm(.42, .5, a), e = sm(.34, .42, a) * (1 - sm(.5, .6, a));
-        d[i] = d[i + 1] = d[i + 2] = 255; d[i + 3] = m * 255;
-        q[i] = 198; q[i + 1] = 249; q[i + 2] = 75; q[i + 3] = e * 255;
+      const src = mx.getImageData(0, 0, mw, mh).data, o = id.data, q = rd.data;
+      for (let i = 3; i < src.length; i += 4) {
+        const a = src[i] / 255, m = sm(.4, .5, a), e = sm(.32, .4, a) * (1 - sm(.5, .62, a)), j = i - 3;
+        o[j] = o[j + 1] = o[j + 2] = 255; o[j + 3] = m * 255; q[j] = 198; q[j + 1] = 249; q[j + 2] = 75; q[j + 3] = e * 200;
       }
       mx.putImageData(id, 0, 0); rx.putImageData(rd, 0, 0);
-      dx.globalCompositeOperation = 'source-over'; dx.clearRect(0, 0, W, H); dx.drawImage(code, 0, 0);
-      dx.globalCompositeOperation = 'destination-in'; dx.imageSmoothingEnabled = true; dx.imageSmoothingQuality = 'high'; dx.drawImage(mk, 0, 0, W, H);
-      dx.globalCompositeOperation = 'source-over'; dx.drawImage(rim, 0, 0, W, H);
+      lx.globalCompositeOperation = 'source-over'; lx.clearRect(0, 0, W, H); lx.drawImage(code, 0, 0); lx.globalCompositeOperation = 'destination-in'; lx.imageSmoothingQuality = 'high'; lx.drawImage(mk, 0, 0, W, H);
+      dx.drawImage(lit, 0, 0); dx.drawImage(rim, 0, 0, W, H);
     }
     raf = requestAnimationFrame(frame);
-    return () => { run = false; removeEventListener('pointermove', move); removeEventListener('resize', size); io.disconnect(); cv.remove(); };
+    return () => { run = false; cancelAnimationFrame(raf); removeEventListener('pointermove', move); removeEventListener('resize', size); cv.remove(); };
   }
   return { burst, mountScroll, mountLiquid };
 })();
