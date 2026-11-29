@@ -245,3 +245,4 @@ a.chip.user:hover{border-color:var(--lime)}
 .az-form h1{line-height:1.15}
 .bshell .crumbs{flex-wrap:wrap;gap:6px 14px;align-items:center}
 @media(max-width:600px){.bshell .crumbs{font-size:13px}.bshell .crumbs .ghostl{padding:4px 10px;font-size:12px}}
+.gdrow{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;margin:16px 0 4px}.gdrow .gd-panel{flex:1;min-width:260px}

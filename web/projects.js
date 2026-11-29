@@ -397,7 +397,7 @@
   function topbarHTML() {
     var u = me();
     return '<header class="pj-top"><a class="pj-brand" href="#/dashboard">zorp</a>' +
-      '<a class="pj-back" href="#/projects">Projects</a><a class="pj-back" href="#/duel">Duel</a>' +
+      '<a class="pj-back" href="#/dashboard">Dashboard</a><a class="pj-back" href="#/track/' + (localStorage.zorpLang || 'js') + '">Learn</a><a class="pj-back" href="#/projects">Projects</a><a class="pj-back" href="#/duel">Duel</a>' +
       '<span class="pj-sp"></span>' +
       (u ? '<span class="pj-chip">@' + esc(u) + '</span>' : '<a class="pj-chip" href="#/login">Log in</a>') +
       '</header>';

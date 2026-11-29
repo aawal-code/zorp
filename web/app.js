@@ -35,7 +35,7 @@ async function api(path, opts = {}) {
 }
 const key = () => 'zorpState_' + S.user;
 function mergeDone(a, b) { const o = JSON.parse(JSON.stringify(a || {})); for (const l in b || {}) for (const bl in b[l]) for (const s in b[l][bl]) { ((o[l] = o[l] || {})[bl] = o[l][bl] || {})[s] = true; } return o; }
-function saveLocal() { localStorage[key()] = JSON.stringify({ done: S.done, lang: S.lang }); }
+function saveLocal() { if (S.lang) localStorage.zorpLang = S.lang; localStorage[key()] = JSON.stringify({ done: S.done, lang: S.lang }); }
 async function sync() {
   try { const r = await api('/progress', { method: 'PUT', body: JSON.stringify({ done: S.done, prefs: { lang: S.lang } }) }); S.done = mergeDone(S.done, r.done); saveLocal(); }
   catch (e) { if (e.status === 401) return logout(true); toast('Offline: progress is saved on this device and will sync later.'); }
@@ -67,6 +67,7 @@ async function route() {
   if (PROTECTED.test(path)) { show('<div class="wrap"><div class="spin"></div></div>', 'loading'); await authed; if (my !== routing) return; if (!S.token) { location.replace('#/login'); return; } }
   if ((p[0] === 'login' || p[0] === 'signup') && S.token) { location.replace('#/dashboard'); return; }
   window.scrollTo(0, 0);
+  if (/^(projects|project|p-share|duel)$/.test(p[0] || '')) return;
   if (p[0] === 'login' || p[0] === 'signup') { authMode = p[0]; return show(authView(), 'auth', bindAuth); }
   if (p[0] === 'dashboard') return dashView();
   if (p[0] === 'track') { S.classic = false; if (LANGS[p[1]]) { S.lang = p[1]; saveLocal(); Runner.warm(p[1]); } return show(mapView(), 'map'); }
@@ -94,7 +95,7 @@ function show(html, view, after) {
 function topbar() {
   if (S.view === 'landing') return '';
   const l = S.lang || 'js', r = rankOf(totalXp());
-  const nav = S.user ? `<nav class="tnav"><a href="#/dashboard" class="${S.view === 'dash' ? 'on' : ''}">Dashboard</a><a href="#/track/${l}" class="${S.view === 'map' || S.view === 'block' ? 'on' : ''}">Learn</a><a href="#/board" class="${S.view === 'board' ? 'on' : ''}">Leaderboard</a></nav>` : '';
+  const nav = S.user ? `<nav class="tnav"><a href="#/dashboard" class="${S.view === 'dash' ? 'on' : ''}">Dashboard</a><a href="#/track/${l}" class="${S.view === 'map' || S.view === 'block' ? 'on' : ''}">Learn</a><a href="#/board" class="${S.view === 'board' ? 'on' : ''}">Leaderboard</a><a href="#/projects" class="${S.view === 'pj' ? 'on' : ''}">Projects</a></nav>` : '';
   return `<header class="top"><a class="brand" href="${S.user ? '#/dashboard' : '#/'}"><img src="logo-lockup.svg" alt="zorp" style="height:38px"></a>${nav}<div class="sp"></div>` +
     (S.user ? `<span class="chip rk r${r.i}"><b>${r.name}</b></span><span class="chip xpchip"><b>${totalXp()}</b> XP</span><a class="chip user" href="#/u/${esc(S.user)}">${avatar((S.me || {}).avatar, (S.me || {}).color, 20, avo(S.me || {}, S.user))}<span>${esc(S.user)}</span></a><button class="ghost" onclick="logout()" title="Log out">${ic('logout', 16)}</button>` : `<a class="ghostl" href="#/">Back</a>`) + `</header>`;
 }
@@ -531,6 +532,15 @@ function mountBeats(b) {
     markDone: () => {}
   });
 }
+async function shareBlock(id) {
+  const b = BLOCKS.find(x => x.id === id), c = (window.BEATS && BEATS[id]) || {};
+  try {
+    const blob = await Share.card('block', { title: b.title, sub: (LANGS[S.lang] || '') + ' · ' + (c.concept || b.title) + ' mastered on Zorp', art: [b.title.toLowerCase() + ' ✓', 'level ' + (BLOCKS.indexOf(b) + 1) + ' of ' + BLOCKS.length], badge: S.user || 'zorp' });
+    const f = new File([blob], 'zorp-' + id + '.png', { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [f] })) return navigator.share({ files: [f], title: 'Zorp', text: 'I just cleared ' + b.title + ' on Zorp' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = f.name; a.click();
+  } catch (e) {}
+}
 function levelComplete(b) {
   const before = totalXp(), rb = rankOf(before), first = !isDone(b.id, 'solo');
   if (first) markDone(b.id, 'solo');
@@ -539,7 +549,7 @@ function levelComplete(b) {
   const m = document.createElement('div'); m.className = 'modal';
   m.innerHTML = `<canvas id="conf"></canvas><div class="mcard"><div class="mk">${bi === BLOCKS.length - 1 ? 'Track complete' : 'Block cleared'}</div><h1>${esc(b.title)}</h1><div class="gain"><span id="gx">0</span> XP</div><div class="dim">${first ? 'earned this block' : 'already cleared, replay for fun'}</div>
   ${ra.i > rb.i ? `<div class="rankup">Rank up: <b>${ra.name}</b></div>` : `<div class="pg pgb"><i style="width:${rb.pct}%" id="mbar"></i></div><div class="dim sm">${ra.next ? (ra.to - after) + ' XP to ' + ra.next : 'Top rank'}</div>`}
-  <div class="row cen">${nx ? `<a class="btn primary" href="#/learn/${S.lang}/${nx.id}" onclick="closeModal()">Next: ${esc(nx.title)} ${ic('arrow', 14)}</a>` : ''}<button onclick="closeModal()">Review solution</button><a class="btn" href="#/track/${S.lang}" onclick="closeModal()">Map</a></div></div>`;
+  ${window.Projects ? Projects.forBlock(b.id, S.lang) : ''}<div class="row cen">${nx ? `<a class="btn primary" href="#/learn/${S.lang}/${nx.id}" onclick="closeModal()">Next: ${esc(nx.title)} ${ic('arrow', 14)}</a>` : ''}<button onclick="closeModal()">Review solution</button>${window.Share ? `<button onclick="shareBlock('${b.id}')">Share card</button>` : ''}<a class="btn" href="#/track/${S.lang}" onclick="closeModal()">Map</a></div></div>`;
   document.body.appendChild(m);
   countUp($('#gx'), first ? BLOCK_XP : 0, 1100); setTimeout(() => { const mb = $('#mbar'); if (mb) mb.style.width = ra.pct + '%'; }, 200);
   confetti($('#conf'));

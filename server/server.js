@@ -25,6 +25,7 @@ function send(res, code, obj) {
   res.end(JSON.stringify(obj));
 }
 const review = require('./review');
+const share = require('./share');
 const body = (req, max = 50000) => new Promise((ok, no) => { let d = ''; req.on('data', c => { d += c; if (d.length > max) { req.destroy(); no(); } }); req.on('end', () => { try { ok(JSON.parse(d || '{}')); } catch { ok({}); } }); });
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json' };
 
@@ -82,6 +83,7 @@ async function api(req, res, url) {
     return res.end(Buffer.from(md.data, 'base64'));
   }
   const tk = /^Bearer (.+)$/.exec(req.headers.authorization || ''), viewer = tk ? readToken(tk[1]) : null;
+  if (/^\/api\/(share|duel)(\/|$)/.test(url.pathname)) return share.handle(req, res, url, { uid: viewer, send, body, limited, ip, user: null });
   const pl = /^\/api\/posts\/([A-Za-z0-9_]{3,20})$/.exec(r);
   if (pl && req.method === 'GET') {
     const u = await store.userByName(pl[1]); if (!u) return send(res, 404, { error: 'No such player.' });
@@ -184,4 +186,4 @@ http.createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-cache' });
     fs.createReadStream(f).pipe(res);
   } catch (e) { console.error(e); try { send(res, 500, { error: 'Server error.' }); } catch {} }
-}).listen(PORT, async () => { await store.init(); console.log('zorp on', PORT); });
+}).listen(PORT, async () => { await store.init(); await share.init(); console.log('zorp on', PORT); });
