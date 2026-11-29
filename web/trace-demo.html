@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zorp trace demo</title>
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="trace.css">
+<style>
+  .demo { max-width: 1080px; margin: 0 auto; padding: 18px 18px 48px; }
+  .demo h1 { font-size: 22px; margin: 0; }
+  .demo .sub { color: var(--dim); font-size: 13px; margin: 2px 0 16px; }
+  .demo .bar2 { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; background: none; padding: 7px 14px; color: var(--dim); font-size: 13px; }
+  .seg button.on { background: rgba(198, 249, 75, .12); color: var(--lime); }
+  .demo select { width: auto; padding: 6px 10px; font-size: 13px; }
+  .demo .cols { display: grid; grid-template-columns: 1fr; gap: 14px; }
+  @media (min-width: 940px) { .demo .cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
+  .card2 { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+
+  /* tiny editor stand-in: textarea + current-line highlight (Editor from piece A does this for real) */
+  .de { display: flex; background: #000; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; min-height: 224px; }
+  .de .gut { padding: 10px 8px; text-align: right; color: #3d4753; user-select: none; white-space: pre; background: #06080a; font-size: 13px; line-height: 20px; }
+  .de .body { position: relative; flex: 1; overflow: hidden; min-height: 224px; }
+  .de .hl { position: absolute; left: 0; right: 0; top: 0; height: 20px; background: rgba(198, 249, 75, .12); border-left: 2px solid var(--lime); display: none; pointer-events: none; }
+  .de textarea { position: relative; display: block; width: 100%; height: 100%; background: transparent; color: #e8f5c8; border: 0; padding: 10px; resize: none; font: 13px/20px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; overflow: auto; tab-size: 4; }
+  .de textarea:focus { outline: 0; }
+  .status { font-size: 12.5px; color: var(--dim); margin-top: 10px; min-height: 18px; }
+  .status b { color: var(--lime); }
+  .status .bad { color: var(--red); }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--dim); margin-top: 10px; }
+  .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; background: var(--lime); margin-right: 5px; vertical-align: -1px; }
+  @media (max-width: 560px) { .demo { padding: 12px 12px 40px; } .demo h1 { font-size: 19px; } .de textarea, .de .gut { font-size: 12.5px; } }
+</style>
+</head>
+<body>
+<div class="demo">
+  <h1>Trace <span class="lime">replay</span></h1>
+  <p class="sub">Step through your program line by line and watch the variables change. JavaScript is instrumented; Python uses a real line tracer.</p>
+
+  <div class="bar2">
+    <div class="seg" id="langs">
+      <button data-lang="js" class="on">JavaScript</button>
+      <button data-lang="py">Python</button>
+    </div>
+    <select id="ex" aria-label="Example"></select>
+    <button class="primary" id="run">Trace it</button>
+  </div>
+
+  <div class="cols">
+    <div class="card2">
+      <div class="de" id="de">
+        <div class="gut" id="gut">1</div>
+        <div class="body">
+          <div class="hl" id="hl"></div>
+          <textarea id="ta" spellcheck="false" aria-label="Code"></textarea>
+        </div>
+      </div>
+      <div class="legend"><span><i></i>current line</span><span id="meta"></span></div>
+    </div>
+    <div id="traceHost"></div>
+  </div>
+
+  <div class="status" id="status"></div>
+
+  <p class="sub" style="margin-top:14px;max-width:640px">
+    JavaScript: every statement gets a probe, so a loop of 5 rounds replays as 5 rounds of steps.
+    Python: the code runs under a real line tracer, so each <code>for</code> round shows the loop line too.
+    Variables are short strings, and replay stops at 300 steps.
+  </p>
+</div>
+
+<script src="runner.js"></script>
+<script src="trace.js"></script>
+<script>
+(function () {
+  'use strict';
+  var LH = 20, PAD = 10;
+  var EX = {
+    js: {
+      loop: {
+        name: 'Loop: running total',
+        code: [
+          'let total = 0;',
+          'for (let i = 1; i <= 5; i++) {',
+          '  total += i;',
+          '  console.log("round " + i + " -> " + total);',
+          '}',
+          'console.log("sum " + total);'
+        ].join('\n')
+      },
+      fn: {
+        name: 'Function: price with tax',
+        code: [
+          'function withTax(cents, pct) {',
+          '  const tax = Math.round(cents * pct / 100);',
+          '  const total = cents + tax;',
+          '  return total;',
+          '}',
+          'const bill = withTax(2000, 14);',
+          'console.log("pay " + bill);'
+        ].join('\n')
+      },
+      rec: {
+        name: 'Recursion: countdown',
+        code: [
+          'function countdown(n) {',
+          '  if (n === 0) return "go!";',
+          '  const rest = countdown(n - 1);',
+          '  return n + " " + rest;',
+          '}',
+          'console.log(countdown(3));'
+        ].join('\n')
+      }
+    },
+    py: {
+      loop: {
+        name: 'Loop: running total',
+        code: [
+          'total = 0',
+          'for i in range(1, 6):',
+          '    total += i',
+          '    print("round", i, "->", total)',
+          'print("sum", total)'
+        ].join('\n')
+      },
+      fn: {
+        name: 'Function: price with tax',
+        code: [
+          'def with_tax(cents, pct):',
+          '    tax = round(cents * pct / 100)',
+          '    total = cents + tax',
+          '    return total',
+          '',
+          'bill = with_tax(2000, 14)',
+          'print("pay", bill)'
+        ].join('\n')
+      },
+      rec: {
+        name: 'Recursion: countdown',
+        code: [
+          'def countdown(n):',
+          '    if n == 0:',
+          '        return "go!"',
+          '    rest = countdown(n - 1)',
+          '    return str(n) + " " + rest',
+          '',
+          'print(countdown(3))'
+        ].join('\n')
+      }
+    }
+  };
+
+  var qs = new URLSearchParams(location.search);
+  var lang = qs.get('lang') === 'py' ? 'py' : 'js';
+  var exKey = EX[lang][qs.get('ex')] ? qs.get('ex') : 'loop';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var ta = $('ta'), gut = $('gut'), hl = $('hl'), status = $('status'), meta = $('meta');
+  var host = $('traceHost');
+  var view = null;      // {destroy()} from Trace.mount
+  var ed = {
+    getCode: function () { return ta.value; },
+    setCode: function (v) { ta.value = v; drawGutter(); syncHL(); },
+    focus: function () { ta.focus(); },
+    setMarks: function (marks) {
+      var m = marks && marks[0];
+      if (!m || !m.line) { hl.style.display = 'none'; return; }
+      var top = PAD + (m.line - 1) * LH;
+      if (top - ta.scrollTop < PAD || top + LH - ta.scrollTop > ta.clientHeight - PAD) {
+        ta.scrollTop = Math.max(0, top - PAD - 4);
+      }
+      hl.style.display = 'block';
+      hl.style.transform = 'translateY(' + (top - ta.scrollTop) + 'px)';
+    },
+    clearMarks: function () { hl.style.display = 'none'; }
+  };
+  var curLine = 0;
+
+  function drawGutter() {
+    var n = ta.value.split('\n').length, s = [];
+    for (var i = 1; i <= n; i++) s.push(i);
+    gut.textContent = s.join('\n');
+    gut.style.transform = 'translateY(' + (-ta.scrollTop) + 'px)';
+    meta.textContent = n + ' lines';
+  }
+  function syncHL() { if (curLine) ed.setMarks([{ kind: 'cur', line: curLine }]); }
+
+  function setLang(l) {
+    lang = l;
+    Array.prototype.forEach.call(document.querySelectorAll('#langs button'), function (b) {
+      b.classList.toggle('on', b.getAttribute('data-lang') === l);
+    });
+    var sel = $('ex');
+    sel.innerHTML = '';
+    Object.keys(EX[l]).forEach(function (k) {
+      var o = document.createElement('option');
+      o.value = k; o.textContent = EX[l][k].name;
+      sel.appendChild(o);
+    });
+    if (!EX[l][exKey]) exKey = 'loop';
+    sel.value = exKey;
+    load();
+  }
+  function load() { ed.setCode(EX[lang][exKey].code); drawGutter(); teardown(); status.textContent = ''; }
+
+  function teardown() {
+    if (view) { view.destroy(); view = null; }
+    host.innerHTML = '';
+    curLine = 0;
+    ed.clearMarks();
+  }
+
+  async function go() {
+    teardown();
+    status.innerHTML = lang === 'py' ? 'Loading Python (first time takes a few seconds)...' : 'Tracing...';
+    var code = ed.getCode();
+    var t0 = Date.now();
+    var r = await Trace.run(lang, code);
+    var ms = Date.now() - t0;
+    var steps = (r && r.steps) || [];
+    view = Trace.mount(host, ed, steps, { truncated: r && r.truncated, out: r && r.out, error: r && r.error });
+    var bits = [];
+    if (steps.length) bits.push('<b>' + steps.length + '</b> steps');
+    if (r && r.truncated) bits.push('cut at ' + Trace.MAX_STEPS + ' steps');
+    if (r && r.fallback) bits.push('console-only (not instrumentable: ' + (r.why || '?') + ')');
+    bits.push(ms + ' ms');
+    var html = bits.join(' &middot; ');
+    if (r && r.error) html += ' &middot; <span class="bad">' + esc(r.error) + '</span>';
+    status.innerHTML = html;
+  }
+  function esc(s) {
+    return String(s).replace(/[&<>"]/g, function (c) { return c === '&' ? '&amp;' : c === '<' ? '&lt;' : c === '>' ? '&gt;' : '&quot;'; });
+  }
+
+  // keep the highlight glued to its line while scrolling
+  ta.addEventListener('scroll', function () { drawGutter(); syncHL(); });
+  ta.addEventListener('input', function () { drawGutter(); teardown(); status.textContent = ''; });
+  ta.addEventListener('keydown', function (e) {
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      ta.setRangeText('    ', ta.selectionStart, ta.selectionEnd, 'end');
+      drawGutter();
+    } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); go(); }
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('#langs button'), function (b) {
+    b.addEventListener('click', function () { exKey = $('ex').value; setLang(b.getAttribute('data-lang')); });
+  });
+  $('ex').addEventListener('change', function () { exKey = $('ex').value; load(); });
+  $('run').addEventListener('click', go);
+
+  // hook used by screenshots: window.__traceDemo.run('py','rec')
+  window.__traceDemo = {
+    run: function (l, k) { if (l) { exKey = k || 'loop'; setLang(l); } return go(); },
+    steps: function () { return host.querySelectorAll('.tr-var').length; }
+  };
+
+  setLang(lang);
+  if (qs.get('ex')) { exKey = qs.get('ex'); load(); }
+  if (qs.get('run') === '1') setTimeout(go, 30);
+})();
+</script>
+</body>
+</html>
