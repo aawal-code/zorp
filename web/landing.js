@@ -11,14 +11,15 @@ function landingView() {
 <nav class="lnav"><img src="logo-lockup.svg" alt="zorp" style="height:40px"><div class="sp"></div><span class="srv" id="srvpill"></span><a href="#how">How it works</a><a href="#langs">Languages</a><a href="#fair">Fair play</a><button onclick="enter('login')">Log in</button><button class="primary" onclick="enter('signup')">Play free</button></nav>
 
 <header class="hero" id="hero"><div class="heroText">
-<div class="tag">free · in your browser · no install</div>
 <h1>Learn to code by <span class="glow" id="lzword">playing</span><span class="caret"></span></h1>
 <p class="lead">Zorp teaches you real programming one small win at a time. Read a short lesson, build it with guidance, then prove it alone. Your progress follows you to every device.</p>
 <div class="row"><button class="primary big" onclick="enter('signup')">Start playing</button><button class="big" onclick="enter('login')">I have an account</button></div>
-<div class="lz-stats"><div><b data-count="2">0</b><span>languages live</span></div><div><b data-count="3">0</b><span>steps per concept</span></div><div><b data-count="0">0</b><span>installs. none.</span></div></div>
-</div><div class="heroModel" id="lzstage">
-<div class="lz-chip c1"><i>${tick}</i>all tests passed</div><div class="lz-chip c2">+50 XP</div><div class="lz-chip c3">rank: Hacker</div><div class="lz-chip c4"><code>const x = 1;</code></div><div class="lz-chip c5">lvl 3</div>
-<div id="logo3d" class="logo3d"><img src="logo-tile.svg" alt="" class="fallback"></div><div class="hint2">drag to spin</div></div>
+<div class="lz-stats"><div><b data-count="2">0</b><span>languages live</span></div><div><b data-count="3">0</b><span>steps per concept</span></div><div><b data-count="${BLOCKS.length}">0</b><span>blocks per language</span></div></div>
+</div><div class="heroModel lz-stage" id="lzstage"><div class="lz-deck" id="lzdeck">
+<div class="lz-card k1"><div class="lz-ch"><span class="n">3</span><b>Loops</b><em>block 3 of 10</em></div><p>A loop repeats code so you never copy and paste it. Say it once, run it as many times as you need.</p><div class="lz-path"><span class="d">${tick}<small>lesson</small></span><u></u><span class="d">${tick}<small>guided</small></span><u></u><span class="cur"><small>solo</small></span></div></div>
+<div class="lz-card k2"><div class="tb"><img src="logo-tile.svg" alt="" height="16"><span>loops.js</span><em>JavaScript</em></div><pre id="lzcode" class="lz-pre"></pre><div class="lz-runrow"><span class="lz-btn" id="lzrun">&#9654; Run</span><span class="lz-hint" id="lzhint">typing...</span></div></div>
+<div class="lz-card k3"><div class="lz-res" id="lzres"><div><i>${tick}</i><code>level 1</code></div><div><i>${tick}</i><code>level 2</code></div><div><i>${tick}</i><code>level 3</code></div></div><div class="lz-xp"><span id="lzxpt">+60 XP</span><div><u id="lzxp"></u></div></div></div>
+<div class="lz-badge" id="lzbadge">all tests passed</div></div></div>
 <a class="lz-scroll" href="#how" aria-label="Scroll"><span></span></a></header>
 
 <div class="lz-tick" aria-hidden="true"><div class="lz-track">${[0, 1].map(() => langs.map(l => `<span class="${l[2] ? 'on' : ''}">${l[1]}<i>${l[0]}</i></span>`).join('')).join('')}</div></div>
@@ -51,27 +52,39 @@ ${[['nova', 'Wizard', 742, '#C6F94B'], ['byte', 'Hacker', 518, '#46E3FF'], ['ada
 <footer class="lfoot">Made by <a class="lz-by" href="https://aawal-code.github.io/" target="_blank" rel="noopener">AAWAL</a></footer></div>`;
 }
 async function enter(mode) { if (S.token) { location.hash = '#/dashboard'; return; } await waitServer(); authMode = mode; location.hash = '#/' + mode; }
-let _l3d = null, _io = null, _rain = null, _fx = [];
+let _io = null, _rain = null, _fx = [];
 function mountLanding() {
   const tm = { stop: false, t: [] }; _rain = tm; const alive = () => !tm.stop && document.getElementById('lzd');
   const pill = document.getElementById('srvpill'); const upd = () => { if (!pill || !pill.isConnected) return; pill.className = 'srv ' + (Srv.ready ? 'on' : ''); pill.textContent = Srv.ready ? 'server ready' : 'server waking...'; if (!Srv.ready) setTimeout(upd, 800); }; upd(); Srv.p.then(upd);
-  const el = document.getElementById('logo3d');
-  const go3 = () => { if (!el || !el.isConnected) return; _l3d = window.Logo3D.mount(el); if (_l3d) el.querySelector('.fallback')?.remove(); };
-  if (window.Logo3D) go3(); else window.addEventListener('logo3d', go3, { once: true });
   // counters + bars + reveal
   const count = n => { const to = +n.dataset.count, t0 = performance.now(); (function f(t) { const k = Math.min(1, (t - t0) / 1300); n.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))); if (k < 1 && n.isConnected) requestAnimationFrame(f); })(t0); };
   _io = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; const t = e.target; t.classList.add('in'); _io.unobserve(t); t.querySelectorAll('[data-count]').forEach(count); if (t.dataset.count) count(t); t.querySelectorAll('[data-w]').forEach(u => u.style.width = u.dataset.w + '%'); }), { threshold: .15 });
   document.querySelectorAll('.rv,.lz-stats').forEach(x => _io.observe(x));
-  // page-wide liquid reveal + logo disintegration on scroll
-  const hero = document.querySelector('.hero'); _fx = [FX.mountLiquid(), FX.mountScroll(hero, el)];
-  // rotating word
-  const words = ['playing', 'building', 'solving', 'leveling up'], w = document.getElementById('lzword'); let wi = 0;
-  const rot = setInterval(() => { if (!alive() || !w.isConnected) return clearInterval(rot); w.classList.add('out'); setTimeout(() => { wi = (wi + 1) % words.length; w.textContent = words[wi]; w.classList.remove('out'); }, 320); }, 2600); tm.t.push(rot);
-  // hero depth: pointer parallax for chips + scroll bar + stage glow
-  const stage = document.getElementById('lzstage'), bar = document.getElementById('lzbar');
-  const mv = e => { const r = stage.getBoundingClientRect(); stage.style.setProperty('--mx', ((e.clientX - r.left) / r.width - .5).toFixed(3)); stage.style.setProperty('--my', ((e.clientY - r.top) / r.height - .5).toFixed(3)); };
+  // page-wide liquid reveal
+  _fx = [FX.mountLiquid()];
+  // headline word: erase character by character, then type the next one
+  const words = ['playing', 'building', 'solving', 'leveling up'], w = document.getElementById('lzword'); let wi = 0, wl = words[0].length;
+  const wt = (f, ms) => { const t = setTimeout(() => { if (alive() && w.isConnected) f(); }, ms); tm.t.push(t); };
+  const erase = () => { if (wl > 0) { w.textContent = words[wi].slice(0, --wl); wt(erase, 45); } else { wi = (wi + 1) % words.length; wt(typeIt, 260); } };
+  const typeIt = () => { if (wl < words[wi].length) { w.textContent = words[wi].slice(0, ++wl); wt(typeIt, 75); } else wt(erase, 2000); };
+  wt(erase, 2200);
+  // hero deck: smooth pointer tilt (transform only) + typing demo loop
+  const stage = document.getElementById('lzstage'), deck = document.getElementById('lzdeck'), bar = document.getElementById('lzbar');
+  let tx = 0, ty = 0, cx = 0, cy = 0, raf = 0;
+  const spin = () => { cx += (tx - cx) * .08; cy += (ty - cy) * .08; deck.style.transform = `rotateX(${(-cy * 9).toFixed(2)}deg) rotateY(${(cx * 13).toFixed(2)}deg)`; raf = (Math.abs(tx - cx) + Math.abs(ty - cy) > .002) ? requestAnimationFrame(spin) : 0; };
+  const mv = e => { const r = stage.getBoundingClientRect(); tx = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width - .5) * 2)); ty = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height - .5) * 2)); if (!raf) raf = requestAnimationFrame(spin); };
   addEventListener('pointermove', mv, { passive: true });
   const sc = () => { const h = document.documentElement; bar.style.transform = `scaleX(${Math.min(1, scrollY / Math.max(1, h.scrollHeight - innerHeight))})`; }; addEventListener('scroll', sc, { passive: true });
+  const src = 'for (let i = 1; i <= 3; i++) {\n  console.log("level", i);\n}', pre = document.getElementById('lzcode'), res = [...document.querySelectorAll('#lzres>div')], hint = document.getElementById('lzhint'), xp = document.getElementById('lzxp'), badge = document.getElementById('lzbadge'), run = document.getElementById('lzrun');
+  const hl = t => t.replace(/("[^"]*"?)|\b(for|let|of|const|return)\b|\b(\d+)\b|([&<>])/g, (m, s, k, n, e) => s ? '<b class="s">' + s + '</b>' : k ? '<b class="k">' + k + '</b>' : n ? '<b class="v">' + n + '</b>' : ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[e]));
+  const ct = (f, ms) => { const t = setTimeout(() => { if (alive()) f(); }, ms); tm.t.push(t); };
+  const cycle = () => {
+    res.forEach(r => r.classList.remove('on')); xp.style.width = '0'; badge.classList.remove('on'); run.classList.remove('hit'); hint.textContent = 'typing...'; let i = 0;
+    const tp = () => { pre.innerHTML = hl(src.slice(0, ++i)) + '<b class="cu">▌</b>'; if (i < src.length) ct(tp, 38 + (src[i] === ' ' ? 0 : 14)); else ct(go, 500); };
+    const go = () => { run.classList.add('hit'); hint.textContent = 'running...'; res.forEach((r, k) => ct(() => { r.classList.add('on'); xp.style.width = (k + 1) * 33 + '%'; }, 350 + k * 380)); ct(() => { hint.textContent = '3 of 3 tests passed'; xp.style.width = '100%'; badge.classList.add('on'); }, 1700); ct(cycle, 5200); };
+    tp();
+  };
+  cycle();
   // tilt cards
   const tilts = [...document.querySelectorAll('.lz-tilt,.lz-lang')], offs = [];
   tilts.forEach(c => { const m = e => { const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5; c.style.transform = `perspective(700px) rotateY(${x * 14}deg) rotateX(${-y * 14}deg) translateY(-3px)`; }, l = () => { c.style.transform = ''; }; c.addEventListener('pointermove', m); c.addEventListener('pointerleave', l); });
@@ -93,6 +106,6 @@ function mountLanding() {
   sts.forEach((b, i) => b.addEventListener('click', () => play(i)));
   const dm = document.querySelector('.lz-steps'); dm.addEventListener('pointerenter', () => hovering = true); dm.addEventListener('pointerleave', () => hovering = false);
   play(0);
-  tm.cleanup = () => { dtm.forEach(clearTimeout); tm.t.forEach(x => { clearTimeout(x); clearInterval(x); }); removeEventListener('pointermove', mv); removeEventListener('scroll', sc); };
+  tm.cleanup = () => { cancelAnimationFrame(raf); dtm.forEach(clearTimeout); tm.t.forEach(x => { clearTimeout(x); clearInterval(x); }); removeEventListener('pointermove', mv); removeEventListener('scroll', sc); };
 }
-function unmountLanding() { _fx.forEach(f => f()); _fx = []; if (_l3d) { _l3d(); _l3d = null; } if (_io) _io.disconnect(); if (_rain) { _rain.stop = true; _rain.cleanup && _rain.cleanup(); } }
+function unmountLanding() { _fx.forEach(f => f()); _fx = []; if (_io) _io.disconnect(); if (_rain) { _rain.stop = true; _rain.cleanup && _rain.cleanup(); } }
