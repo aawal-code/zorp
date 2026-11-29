@@ -48,7 +48,7 @@ ${[['nova', 'Wizard', 742, '#C6F94B'], ['byte', 'Hacker', 518, '#46E3FF'], ['ada
 
 <section class="sec cta"><h2 class="rv">Ready to boot up?</h2><button class="primary big rv lz-cta" onclick="enter('signup')">Create your free account</button>
 <p class="dim rv">First load can take up to a minute while the free server wakes up.</p></section>
-<footer class="lfoot">Made by <b>Aawal</b></footer></div>`;
+<footer class="lfoot">Made by <a class="lz-by" href="https://aawal-code.github.io/" target="_blank" rel="noopener">AAWAL</a></footer></div>`;
 }
 async function enter(mode) { if (S.token) { location.hash = '#/dashboard'; return; } await waitServer(); authMode = mode; location.hash = '#/' + mode; }
 let _l3d = null, _io = null, _rain = null, _fx = [];

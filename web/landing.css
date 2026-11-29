@@ -91,7 +91,7 @@
 .lz-cta{font-size:20px;padding:18px 34px;box-shadow:0 0 50px rgba(198,249,75,.35);animation:lzp 2.6s ease-in-out infinite}
 @keyframes lzp{50%{box-shadow:0 0 80px rgba(198,249,75,.6)}}
 .lfoot{text-align:center;padding:26px;border-top:1px solid var(--line);color:var(--dim);background:#07080A}
-.lfoot b{color:var(--lime);letter-spacing:1px}
+.lz-by{color:var(--lime);letter-spacing:2px;font-weight:700;text-decoration:none;border-bottom:1px solid transparent;transition:border-color .2s,text-shadow .2s}.lz-by:hover{border-color:var(--lime);text-shadow:0 0 14px rgba(198,249,75,.6)}
 .rv{opacity:0;transform:translateY(28px);transition:opacity .7s var(--d,0s),transform .7s var(--d,0s)}
 .rv.in{opacity:1;transform:none}
 .rv.lz-tilt.in,.rv.lz-lang.in{transition:opacity .7s var(--d,0s),transform .15s,border-color .25s,box-shadow .25s}
