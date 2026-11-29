@@ -11,7 +11,7 @@
 
 <p align="center">A code-learning puzzle game. Real lessons, real tests, nothing to install.</p>
 
-<p align="center"><img src="docs/hero-2.jpg" alt="Zorp landing page" width="100%"></p>
+<p align="center"><img src="docs/hero-3.jpg" alt="Zorp landing page" width="100%"></p>
 
 ## What it is
 
