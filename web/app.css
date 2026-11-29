@@ -243,3 +243,5 @@ a.chip.user:hover{border-color:var(--lime)}
 .az-hero h2{text-wrap:balance}
 @media(max-width:900px){.az-l{gap:26px}.az-hero h2{font-size:25px}.az-stage{margin-top:6px}.az-chip.c1{top:-20px;right:6px}}
 .az-form h1{line-height:1.15}
+.bshell .crumbs{flex-wrap:wrap;gap:6px 14px;align-items:center}
+@media(max-width:600px){.bshell .crumbs{font-size:13px}.bshell .crumbs .ghostl{padding:4px 10px;font-size:12px}}

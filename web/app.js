@@ -69,7 +69,7 @@ async function route() {
   window.scrollTo(0, 0);
   if (p[0] === 'login' || p[0] === 'signup') { authMode = p[0]; return show(authView(), 'auth', bindAuth); }
   if (p[0] === 'dashboard') return dashView();
-  if (p[0] === 'track') { if (LANGS[p[1]]) { S.lang = p[1]; saveLocal(); Runner.warm(p[1]); } return show(mapView(), 'map'); }
+  if (p[0] === 'track') { S.classic = false; if (LANGS[p[1]]) { S.lang = p[1]; saveLocal(); Runner.warm(p[1]); } return show(mapView(), 'map'); }
   if (p[0] === 'u' && p[1]) return profileView(p[1]);
   if (p[0] === 'p' && /^\d+$/.test(p[1] || '')) return postView(p[1]);
   if (p[0] === 'board') return show('<div class="wrap" id="board"><div class="spin"></div></div>', 'board', boardView);
@@ -77,6 +77,7 @@ async function route() {
     if (LANGS[p[1]]) S.lang = p[1];
     const i = BLOCKS.findIndex(b => b.id === p[2]);
     if (i < 0 || !unlocked(i)) { location.replace('#/track/' + (S.lang || 'js')); return; }
+    if (window.Beats && BEATS[p[2]] && !S.classic) { S.block = p[2]; S.view = 'block'; return show(beatsShell(BLOCKS[i]), 'block', () => mountBeats(BLOCKS[i])); }
     if (S.block !== p[2] || S.view !== 'block') { S.block = p[2]; const b = BLOCKS[i]; S.stage = !isDone(b.id, 'lesson') ? 'lesson' : !isDone(b.id, 'guided') ? 'guided' : 'solo'; resetStage(); }
     return show(blockView(), 'block', bindEditor);
   }
@@ -175,10 +176,10 @@ async function dashView() {
   <section class="card hero2"><div class="hl"><div class="dim sm">Welcome back</div><div class="idrow">${avatar((S.me || d.profile || {}).avatar, (S.me || d.profile || {}).color, 56, avo(S.me || d.profile || {}, S.user))}<h1>${esc(S.user)}</h1></div><div class="rankline"><span class="rbadge r${rk.i}">${rk.name}</span><span class="dim">${rk.next ? (rk.to - x) + ' XP to ' + rk.next : 'Top rank reached'}</span></div><div class="pg pgb"><i id="rkbar" style="width:0"></i></div></div>
   <div class="hr">${ns ? `<div class="dim sm">${nextStep(nl) && xpOf(nl) ? 'Continue where you left off' : 'Start here'}</div><h2>${esc(ns.b.title)}</h2><p class="dim">${LANGS[nl]} · ${ns.st === 'lesson' ? 'Lesson' : ns.st === 'guided' ? 'Guided build' : 'Solo challenge'} · +${XP[ns.st]} XP</p><a class="btn primary" href="#/learn/${nl}/${ns.b.id}">${xpOf(nl) ? 'Continue' : 'Start learning'}</a>` : `<h2>Track complete</h2><p class="dim">You cleared every block in ${LANGS[nl]}. Try the other language.</p><a class="btn primary" href="#/track/${nl === 'js' ? 'py' : 'js'}">Switch track</a>`}</div></section>
   <div class="stats">${tile(x, 'Total XP', 'var(--lime)')}${tile(d.streak || 0, 'Day streak', '#ffb347')}${tile(d.position || 0, d.position ? 'of ' + d.players + ' on the board' : 'Leaderboard rank', 'var(--cyan)')}${tile(Object.keys(LANGS).reduce((a, l) => a + BLOCKS.filter(b => blockDone(b.id, l)).length, 0), 'Blocks cleared', 'var(--ok)')}</div>
-  <h2 class="sec2">Your tracks</h2><div class="grid2">${tracks}</div>
+  <div id="gdhost" class="gdrow"></div><h2 class="sec2">Your tracks</h2><div class="grid2">${tracks}</div>
   <div class="grid2"><section class="card"><h2>Recent activity</h2>${act ? `<ul class="acts">${act}</ul>` : '<p class="dim">Nothing yet. Finish your first lesson and it shows up here.</p>'}</section>
   <section class="card"><h2>Leaderboard</h2><p>${d.position ? `You are <b class="lime">#${d.position}</b> out of ${d.players} players.` : 'Earn your first XP to join the board.'}</p><div class="row"><a class="btn" href="#/board">${ic('trophy', 14)} Open leaderboard</a><a class="btn" href="#/u/${esc(S.user)}">${ic('pencil', 14)} Edit profile</a></div></section></div></div>`, 'dash');
-  requestAnimationFrame(() => { const rb = $('#rkbar'); if (rb) rb.style.width = rk.pct + '%'; document.querySelectorAll('.stat .sn').forEach(el => countUp(el, +el.dataset.n)); });
+  requestAnimationFrame(() => { try { const gh = $('#gdhost'); if (gh && window.Streak) { Streak.chip(gh); Review.panel(gh, { onPick: it => { if (it.blockId && BLOCKS.some(b => b.id === it.blockId)) location.hash = '#/learn/' + S.lang + '/' + it.blockId; } }); } } catch (e) {} const rb = $('#rkbar'); if (rb) rb.style.width = rk.pct + '%'; document.querySelectorAll('.stat .sn').forEach(el => countUp(el, +el.dataset.n)); });
 }
 function ago(t) { const m = Math.max(1, Math.round((Date.now() - t) / 60000)); return m < 60 ? m + 'm ago' : m < 1440 ? Math.round(m / 60) + 'h ago' : Math.round(m / 1440) + 'd ago'; }
 function countUp(el, to, ms = 900) { const t0 = performance.now(); (function f(t) { const k = Math.min(1, (t - t0) / ms); el.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))); if (k < 1 && el.isConnected) requestAnimationFrame(f); })(t0); }
@@ -516,11 +517,25 @@ function step(d) {
   }
 }
 /* level complete */
+const inBeats = b => !!(window.Beats && BEATS[b.id] && !S.classic);
+function beatsShell(b) {
+  const bi = BLOCKS.indexOf(b);
+  return `<div class="wrap bshell"><div class="crumbs"><a href="#/track/${S.lang}" class="dim">${ic('back', 14)} ${LANGS[S.lang] || ''} track</a><span class="dim">Block ${bi + 1} · ${esc(b.title)} <button class="ghostl" onclick="S.classic=true;route()">Classic mode</button></span></div><div id="beatshost"></div></div>`;
+}
+function mountBeats(b) {
+  const host = $('#beatshost'); if (!host) return; let done = 0;
+  const tot = BEATS[b.id].beats.length;
+  S.bh = Beats.open(host, b.id, S.lang, {
+    onBeatDone: i => { done++; try { Streak.touch(); } catch (e) {} if (!isDone(b.id, 'lesson')) { markDone(b.id, 'lesson'); xpPop(XP.lesson); } if (done >= tot - 1 && !isDone(b.id, 'guided')) { markDone(b.id, 'guided'); xpPop(XP.guided); } },
+    onMastery: res => { try { Review.record(b.id, BEATS[b.id].concept, !!res.solid); } catch (e) {} if (res.solid) { if (!isDone(b.id, 'lesson')) markDone(b.id, 'lesson'); if (!isDone(b.id, 'guided')) markDone(b.id, 'guided'); setTimeout(() => levelComplete(b), 700); } },
+    markDone: () => {}
+  });
+}
 function levelComplete(b) {
   const before = totalXp(), rb = rankOf(before), first = !isDone(b.id, 'solo');
   if (first) markDone(b.id, 'solo');
   const after = totalXp(), ra = rankOf(after), bi = BLOCKS.indexOf(b), nx = BLOCKS[bi + 1];
-  show(blockView(), 'block', bindEditor);
+  if (!inBeats(b)) show(blockView(), 'block', bindEditor);
   const m = document.createElement('div'); m.className = 'modal';
   m.innerHTML = `<canvas id="conf"></canvas><div class="mcard"><div class="mk">${bi === BLOCKS.length - 1 ? 'Track complete' : 'Block cleared'}</div><h1>${esc(b.title)}</h1><div class="gain"><span id="gx">0</span> XP</div><div class="dim">${first ? 'earned this block' : 'already cleared, replay for fun'}</div>
   ${ra.i > rb.i ? `<div class="rankup">Rank up: <b>${ra.name}</b></div>` : `<div class="pg pgb"><i style="width:${rb.pct}%" id="mbar"></i></div><div class="dim sm">${ra.next ? (ra.to - after) + ' XP to ' + ra.next : 'Top rank'}</div>`}

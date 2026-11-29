@@ -10,7 +10,7 @@ const Runner = (() => {
     return new Promise(ok => {
       const id = ++n;
       const t = setTimeout(() => {
-        pending.delete(id); w.terminate(); w = null;
+        pending.delete(id); if (w) { w.terminate(); w = null; }
         ok({ out: '', error: 'Timeout: your code ran longer than ' + ms / 1000 + 's. Check for a loop that never ends.', results: [], timeout: true });
       }, ms);
       pending.set(id, { ok, t });
