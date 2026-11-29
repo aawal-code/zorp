@@ -27,22 +27,7 @@ There are 10 blocks (variables, decisions, loops, lists, strings, dicts, transfo
 
 ## Architecture
 
-```mermaid
-flowchart LR
-  subgraph B["Browser (GitHub Pages, static)"]
-    UI["web/ vanilla JS SPA<br/>hash router"] --> RN["runner.js"]
-    RN --> W["Web Worker"]
-    W --> JS["JavaScript<br/>new Function"]
-    W --> PY["Python<br/>Pyodide / WASM"]
-  end
-  subgraph S["Render free: Node http, no framework"]
-    API["server.js<br/>REST + signed tokens"] --> BL["blocks.js<br/>XP, ranks, merge"]
-    API --> ST["store.js"]
-  end
-  DB[("Neon Postgres<br/>users, progress, posts, likes")]
-  UI -- "fetch JSON, Bearer token" --> API
-  ST -- "pg" --> DB
-```
+<p align="center"><img src="docs/architecture.png" alt="Zorp architecture" width="100%"></p>
 
 - **No framework, no build step.** The front end is plain ES in `web/` (about 1.4k lines) served as static files. The backend is Node's built-in `http` plus `pg`, which is its only dependency.
 - **Code runs in the browser, off the main thread.** `runner-worker.js` executes learner code in a Web Worker. JavaScript runs through `new Function` with a captured `console`. Python runs on Pyodide v0.26 (WASM), loaded on first use. Each check is a separate expression evaluated in a try/catch, so one failing test never hides the others.
