@@ -52,13 +52,17 @@ const totalXp = () => Object.keys(LANGS).reduce((a, l) => a + xpOf(l), 0);
 function rankOf(x) { let i = 0; RANKS.forEach((r, k) => { if (x >= r[1]) i = k; }); const nx = RANKS[i + 1]; return { name: RANKS[i][0], i, next: nx ? nx[0] : null, from: RANKS[i][1], to: nx ? nx[1] : null, pct: nx ? Math.round(100 * (x - RANKS[i][1]) / (nx[1] - RANKS[i][1])) : 100 }; }
 const unlocked = (i, l = S.lang) => i === 0 || blockDone(BLOCKS[i - 1].id, l);
 function nextStep(l) { for (let i = 0; i < BLOCKS.length; i++) { const b = BLOCKS[i]; if (!unlocked(i, l)) break; const st = STAGES.find(s => !isDone(b.id, s, l)); if (st) return { b, i, st }; } return null; }
-function markDone(b, st) { ((S.done[S.lang] = S.done[S.lang] || {})[b] = S.done[S.lang][b] || {})[st] = true; saveLocal(); sync(); }
+function refreshTop() {
+  if (!S.user) return; const r = rankOf(totalXp()), x = document.querySelector('.xpchip b'), k = document.querySelector('.top .chip.rk');
+  if (x) x.textContent = totalXp(); if (k) { k.className = 'chip rk r' + r.i; k.innerHTML = '<b>' + r.name + '</b>'; }
+}
+function markDone(b, st) { ((S.done[S.lang] = S.done[S.lang] || {})[b] = S.done[S.lang][b] || {})[st] = true; saveLocal(); refreshTop(); sync(); }
 function toast(t, cls = '') { const d = document.createElement('div'); d.className = 'toast ' + cls; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.classList.add('gone'), 3000); setTimeout(() => d.remove(), 3500); }
 function xpPop(n) { const d = document.createElement('div'); d.className = 'xppop'; d.textContent = '+' + n + ' XP'; document.body.appendChild(d); setTimeout(() => d.remove(), 1500); }
 
 /* ---------- router ---------- */
 function go(v) { location.hash = { landing: '#/', auth: '#/' + authMode, map: '#/track/' + (S.lang || 'js'), board: '#/board', dash: '#/dashboard', pick: '#/dashboard' }[v] || '#/'; }
-const PROTECTED = /^\/(dashboard|track|learn|board)/;
+const PROTECTED = /^\/(dashboard|track|learn|board|leaderboard)/;
 let routing = 0;
 async function route() {
   const my = ++routing;
@@ -73,7 +77,7 @@ async function route() {
   if (p[0] === 'track') { S.classic = false; if (LANGS[p[1]]) { S.lang = p[1]; saveLocal(); Runner.warm(p[1]); } return show(mapView(), 'map'); }
   if (p[0] === 'u' && p[1]) return profileView(p[1]);
   if (p[0] === 'p' && /^\d+$/.test(p[1] || '')) return postView(p[1]);
-  if (p[0] === 'board') return show('<div class="wrap" id="board"><div class="spin"></div></div>', 'board', boardView);
+  if (p[0] === 'board' || p[0] === 'leaderboard') return show('<div class="wrap" id="board"><div class="spin"></div></div>', 'board', boardView);
   if (p[0] === 'learn') {
     if (LANGS[p[1]]) S.lang = p[1];
     const i = BLOCKS.findIndex(b => b.id === p[2]);
@@ -82,6 +86,7 @@ async function route() {
     if (S.block !== p[2] || S.view !== 'block') { S.block = p[2]; const b = BLOCKS[i]; S.stage = !isDone(b.id, 'lesson') ? 'lesson' : !isDone(b.id, 'guided') ? 'guided' : 'solo'; resetStage(); }
     return show(blockView(), 'block', bindEditor);
   }
+  if (S.token && p.length && location.hash.startsWith('#/')) { location.replace('#/dashboard'); return; }
   show(landingView(), 'landing', mountLanding);
 }
 window.addEventListener('hashchange', route);

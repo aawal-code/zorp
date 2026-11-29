@@ -15,7 +15,10 @@ BEATS['vars'] = {
       options: { js: ['4 XP', '31 XP', '4XP', 'error'], py: ['4 XP', '4XP', '3 XP', 'error'] },
       answer: { js: 0, py: 0 },
       output: { js: '4 XP', py: '4 XP' },
-      why: 'The number is worked out first: 3 + 1 is 4, and then the text " XP" is glued on. Python refuses to glue a number to text, so it needs str() around the sum.',
+      why: {
+        js: 'The number is worked out first: 3 + 1 is 4, and then the text " XP" is glued on. JavaScript quietly turns the number into text for you.',
+        py: 'The number is worked out first: 3 + 1 is 4, and then the text " XP" is glued on. Python refuses to glue a number to text, so it needs str() around the sum.'
+      },
       twin: {
         code: {
           js: 'let score = 7;\nconsole.log(score * 2 + " pts");',

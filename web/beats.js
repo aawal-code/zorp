@@ -286,8 +286,29 @@ var BEATS = (window.BEATS = window.BEATS || {});
     this.S.fix = {};
     this.S.build = {};
     this.S.done = {};
+    this.loadSaved();
   }
   var P = Engine.prototype;
+
+  // Beat progress survives a reload: only the position and which beats are done (never code or answers).
+  P.savedKey = function () {
+    var u = ''; try { u = localStorage.getItem('zorpUser') || ''; } catch (e) {}
+    return 'zorp.beats.v1.' + u + '.' + this.lang + '.' + this.id;
+  };
+  P.loadSaved = function () {
+    try {
+      var raw = localStorage.getItem(this.savedKey()); if (!raw) return;
+      var s = JSON.parse(raw), n = this.block && this.block.beats ? this.block.beats.length : 0;
+      if (!s || typeof s.i !== 'number' || s.i < 0 || s.i >= n) return;
+      this.S.i = s.i;
+      if (s.done && typeof s.done === 'object') this.S.done = s.done;
+      if (s.marks && typeof s.marks === 'object') this.S.marks = s.marks;
+    } catch (e) {}
+  };
+  P.save = function () {
+    try { localStorage.setItem(this.savedKey(), JSON.stringify({ i: this.S.i, done: this.S.done, marks: this.S.marks })); } catch (e) {}
+  };
+  P.clearSaved = function () { try { localStorage.removeItem(this.savedKey()); } catch (e) {} };
 
   P.open = function () {
     var R = runnerApi();
@@ -327,6 +348,7 @@ var BEATS = (window.BEATS = window.BEATS || {});
       return;
     }
     if (this.S.i >= b.beats.length) this.S.i = b.beats.length - 1;
+    this.save();
     var beat = b.beats[this.S.i];
     var body = '', fn = { predict: this.predict, poke: this.poke, fix: this.fix, build: this.build, mastery: this.mastery }[beat.t];
     if (!fn) body = '<div class="beats-empty">Unknown beat type <code>' + esc(beat.t) + '</code>.</div>';
@@ -627,11 +649,12 @@ var BEATS = (window.BEATS = window.BEATS || {});
     if (!T || typeof T.run !== 'function') return;
     box.innerHTML = '<div class="beats-kick">How it runs, line by line</div><div class="beats-trace"></div>';
     var t = box.querySelector('.beats-trace');
-    T.run(lang, code).then(function (steps) {
+    T.run(lang, code).then(function (res) {
+      var steps = Array.isArray(res) ? res : (res && res.steps) || [];
       var made = editor(lang, code, null);
       t.innerHTML = '';
       t.appendChild(made.host);
-      try { T.mount(t, made.ed, steps); } catch (e) {}
+      try { T.mount(t, made.ed, steps, { error: res && res.error, out: res && res.out }); } catch (e) {}
     }).catch(function () { box.innerHTML = ''; });
   };
 
@@ -687,7 +710,7 @@ var BEATS = (window.BEATS = window.BEATS || {});
       this.complete(i);
       return;
     }
-    if (act === 'close') { this.complete(i); return; }
+    if (act === 'close') { this.clearSaved(); this.complete(i); return; }
     if (act === 'check') {
       if (beat.t === 'poke') {
         var st = this.S.poke[i];
