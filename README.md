@@ -11,7 +11,7 @@
 
 <p align="center">A code-learning puzzle game. Real lessons, real tests, nothing to install.</p>
 
-<p align="center"><img src="docs/hero.jpg" alt="Zorp landing page" width="100%"></p>
+<p align="center"><img src="docs/hero-2.jpg" alt="Zorp landing page" width="100%"></p>
 
 ## What it is
 
@@ -60,9 +60,9 @@ The landing page is hand-built with no libraries. The hero is a CSS-3D deck whos
 
 <table>
 <tr>
-<td width="33%"><img src="docs/steps.jpg" alt="Three steps per concept"></td>
-<td width="33%"><img src="docs/languages.jpg" alt="Language tracks"></td>
-<td width="33%"><img src="docs/leaderboard.jpg" alt="Leaderboard"></td>
+<td width="33%"><img src="docs/steps-2.jpg" alt="Three steps per concept"></td>
+<td width="33%"><img src="docs/languages-2.jpg" alt="Language tracks"></td>
+<td width="33%"><img src="docs/leaderboard-2.jpg" alt="Leaderboard"></td>
 </tr>
 <tr>
 <td align="center"><sub>Lesson, guided, solo</sub></td>
